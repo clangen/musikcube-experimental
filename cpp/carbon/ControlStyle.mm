@@ -3,16 +3,18 @@
 #include <algorithm>
 
 namespace {
-constexpr CGFloat hoverOpacity = 0.12, disabledOpacity = 0.4;
+constexpr CGFloat disabledOpacity = 0.4;
 
-void drawIcon(NSButton *button, BOOL tinted) {
+bool highlighted(NSButton *button) {
+    return button.enabled && (button.state == NSControlStateValueOn || button.highlighted);
+}
+
+void drawIcon(NSButton *button) {
     NSRect icon =
         NSMakeRect(floor(NSMidX(button.bounds)) - carbon::iconSize / 2,
                    floor(NSMidY(button.bounds)) - carbon::iconSize / 2, carbon::iconSize, carbon::iconSize);
-    /* tint only the icon's opaque pixels, leaving the shared theme image unchanged. */
-    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (tinted) {
-        CGContextBeginTransparencyLayer(context, nullptr);
+    if (button.enabled && button.highlighted) {
+        icon = NSOffsetRect(icon, 1, button.flipped ? 1 : -1);
     }
     [button.image drawInRect:icon
                     fromRect:NSZeroRect
@@ -20,11 +22,12 @@ void drawIcon(NSButton *button, BOOL tinted) {
                     fraction:button.enabled ? 1 : disabledOpacity
               respectFlipped:YES
                        hints:nil];
-    if (tinted) {
-        [NSColor.whiteColor setFill];
-        NSRectFillUsingOperation(icon, NSCompositingOperationSourceIn);
-        CGContextEndTransparencyLayer(context);
-    }
+}
+
+bool darkAppearance() {
+    NSString *appearance = [NSAppearance.currentDrawingAppearance
+        bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+    return [appearance isEqual:NSAppearanceNameDarkAqua];
 }
 
 /* keep the endpoints fixed even when AppKit changes the native knob width. */
@@ -43,21 +46,17 @@ class SolidStyle final : public carbon::ControlStyle {
     SolidStyle() : ControlStyle(0) {}
 
     void drawButton(NSButton *button, BOOL hovering) const override {
-        BOOL active = button.state == NSControlStateValueOn;
-        NSString *key = active                       ? @"selection"
-                        : button.highlighted         ? @"controlPressed"
-                        : hovering && button.enabled ? @"controlHover"
-                                                     : @"control";
+        bool active = highlighted(button);
+        NSString *key = active ? @"controlPressed" : hovering && button.enabled ? @"controlHover" : @"control";
         [ThemeColor(key) setFill];
         NSRectFill(button.bounds);
-        if (active && button.enabled && (button.highlighted || hovering)) {
-            NSColor *overlay = button.highlighted ? NSColor.blackColor : NSColor.whiteColor;
-            [[overlay colorWithAlphaComponent:hoverOpacity] setFill];
-            NSRectFillUsingOperation(button.bounds, NSCompositingOperationSourceOver);
-        }
-        [ThemeColor(active ? @"accent" : @"border") setFill];
+        [ThemeColor(@"border") setFill];
         NSFrameRectWithWidth(button.bounds, 1);
-        drawIcon(button, active);
+        if (active && darkAppearance()) {
+            [ThemeColor(@"controlHover") setFill];
+            NSFrameRectWithWidth(NSInsetRect(button.bounds, 1, 1), 1);
+        }
+        drawIcon(button);
     }
 
     void drawTrack(NSRect bounds, CGFloat center, BOOL enabled) const override {
@@ -106,12 +105,6 @@ class SolidStyle final : public carbon::ControlStyle {
     }
 };
 
-bool darkAppearance() {
-    NSString *appearance = [NSAppearance.currentDrawingAppearance
-        bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
-    return [appearance isEqual:NSAppearanceNameDarkAqua];
-}
-
 NSBezierPath *sidebarPill(NSRect bounds, CGFloat inset = 0) {
     return [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(bounds, inset, 1) xRadius:9 yRadius:9];
 }
@@ -121,14 +114,19 @@ class GlassStyle final : public carbon::ControlStyle {
     GlassStyle() : ControlStyle(5, carbon::selectionDuration) {}
 
     void drawButton(NSButton *button, BOOL hovering) const override {
-        BOOL active = button.state == NSControlStateValueOn;
-        if (active || (button.enabled && (hovering || button.highlighted))) {
-            BOOL pressed = active || button.highlighted;
-            [[ThemeColor(pressed ? @"accent" : @"foreground") colorWithAlphaComponent:pressed ? 0.22 : 0.10]
-                setFill];
-            [[NSBezierPath bezierPathWithRoundedRect:button.bounds xRadius:9 yRadius:9] fill];
+        bool active = highlighted(button);
+        if (active || (button.enabled && hovering)) {
+            [[ThemeColor(@"foreground") colorWithAlphaComponent:active ? 0.15 : 0.10] setFill];
+            NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:button.bounds xRadius:9 yRadius:9];
+            [path fill];
+            if (active && !darkAppearance()) {
+                [ThemeColor(@"border") setStroke];
+                [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(button.bounds, 0.5, 0.5)
+                                                 xRadius:8.5
+                                                 yRadius:8.5] stroke];
+            }
         }
-        drawIcon(button, NO);
+        drawIcon(button);
     }
 
     void drawTrack(NSRect bounds, CGFloat center, BOOL enabled) const override {

@@ -278,6 +278,10 @@ Drag empty space on the library tab bar to move it to the top or bottom, or
 choose **Settings → Layout → Dock Tabs at Bottom**. Dragging an individual tab
 still reorders libraries. The tab bar stays attached to the window.
 
+Playback controls start on the left with artwork beside them. Choose
+**Settings → Appearance → Flip transport controls** to put the buttons on the
+right and artwork at the far left. Carbon remembers this choice between launches.
+
 Drag the song title to dock playback at the top or bottom. When playback and
 tabs share an edge, the tabs sit on the outside. Drag a pane outside
 the window to float it. Drag its title bar back to a target to redock it, or
@@ -289,6 +293,10 @@ Layout → Reset Layout** to bring back all floating panes and restore the defau
 arrangement.
 
 ### Now Playing in Carbon
+
+After Stop, Play starts at the top of the current list in its displayed
+order, even if another row is selected. After Pause, Play resumes the same
+track. To play a specific row, double-click it or select it and press Return.
 
 Drag tracks, genres, artists, albums or playlists onto **Now Playing** in the
 sidebar. Category drops respect the search and other filters. A playlist drop

@@ -1031,19 +1031,41 @@ static void checkLibraryTabs(Browser *app) {
     }
 }
 
-static bool hasWhiteIcon(NSButton *button) {
-    NSBitmapImageRep *bitmap = [button bitmapImageRepForCachingDisplayInRect:button.bounds];
-    [button cacheDisplayInRect:button.bounds toBitmapImageRep:bitmap];
-    NSInteger white = 0;
-    for (NSInteger y = 2; y < bitmap.pixelsHigh - 2; ++y) {
-        for (NSInteger x = 2; x < bitmap.pixelsWide - 2; ++x) {
-            NSColor *color = [[bitmap colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-            if (std::min({color.redComponent, color.greenComponent, color.blueComponent}) > 0.95) {
-                ++white;
+static void checkTransportButton(Browser *app, BOOL glass) {
+    NSButton *button = app->shuffleButton;
+    auto paint = [&] {
+        return render(button, button.bounds, ^{
+            carbon::ControlStyle::current().drawButton(button, NO);
+        });
+    };
+    button.state = NSControlStateValueOn;
+    NSBitmapImageRep *active = paint();
+    [button highlight:YES];
+    NSBitmapImageRep *pressed = paint();
+    [button highlight:NO];
+    button.state = NSControlStateValueOff;
+    NSBitmapImageRep *idle = paint();
+    auto fill = [](NSBitmapImageRep *bitmap) { return [bitmap colorAtX:5 y:bitmap.pixelsHigh / 2]; };
+    [button.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        if (glass) {
+            check(std::abs(fill(active).alphaComponent - 0.15) < 0.01 && fill(idle).alphaComponent == 0,
+                  "active glass buttons keep a subtle tint after release");
+        } else {
+            check(matchesColor(fill(active), ThemeColor(@"controlPressed")) &&
+                      matchesColor(fill(idle), ThemeColor(@"control")),
+                  "active buttons use the pressed control color without an accent fill");
+        }
+    }];
+    check(matchesColor(fill(active), fill(pressed)), "pressing an active button keeps its background");
+    NSInteger changed = 0;
+    for (NSInteger y = 4; y < active.pixelsHigh - 4; ++y) {
+        for (NSInteger x = 9; x < active.pixelsWide - 9; ++x) {
+            if (!matchesColor([active colorAtX:x y:y], [pressed colorAtX:x y:y])) {
+                ++changed;
             }
         }
     }
-    return white >= 5;
+    check(changed > 0, "only the mouse press displaces the icon");
 }
 
 static NSEvent *mouseEvent(NSView *view, NSEventType type, NSPoint point) {
@@ -1724,6 +1746,22 @@ static void checkSettingsMenu(Browser *app) {
         check([NSApp sendAction:item.action to:item.target from:item], "perform settings menu command");
         [app->window layoutIfNeeded];
     };
+    NSString *flip = @"Flip transport controls";
+    auto grid = app->transportContent.arrangedSubviews.firstObject;
+    auto display = app->transportContent.arrangedSubviews.lastObject;
+    check(!entry(@"Appearance", flip).state, "a fresh profile places playback controls on the left");
+    choose(@"Appearance", flip);
+    NSButton *choice = (NSButton *)findView(app->settingsPanel.contentView, @"flipTransportControls");
+    check(choice.state && entry(@"Appearance", flip).state &&
+              app->transportContent.arrangedSubviews.lastObject == grid &&
+              std::abs(NSMaxX(grid.frame) - NSWidth(app->transportContent.bounds) + 12) <= 1 &&
+              std::abs(NSMinX(display.frame) - 12) <= 1 &&
+              std::abs(NSMinX(grid.frame) - NSMaxX(display.frame) - 12) <= 1,
+          "flipping moves the grid to the right without reserving space for hidden artwork");
+    [choice performClick:nil];
+    [app->window layoutIfNeeded];
+    check(!entry(@"Appearance", flip).state && app->transportContent.arrangedSubviews.firstObject == grid,
+          "the appearance panel restores the original transport controls");
     choose(@"Layout", @"Dock Sources on Right");
     choose(@"Layout", @"Dock Playback at Top");
     dragRightOf(app, 0, 1);
@@ -1794,6 +1832,7 @@ static void checkSettingsMenu(Browser *app) {
     if (CarbonSupportsGlass()) {
         choose(@"Appearance", @"Liquid Glass");
         checkGlassThumbs(app, @"foreground");
+        checkTransportButton(app, YES);
         checkGlassTint(app, NO);
         checkGlassPanes(app);
         check(rowHasColor(app->sidebar, app->sidebar.selectedRow, @"accent",
@@ -1829,6 +1868,7 @@ static void checkSettingsMenu(Browser *app) {
         choose(@"Layout", @"Dock Sources on Right");
         choose(@"Appearance", @"Light");
         checkGlassThumbs(app, @"surface");
+        checkTransportButton(app, YES);
         checkGlassTint(app, YES);
         NSView *trackPane = app->summaryPanel.superview;
         NSBitmapImageRep *pane = [trackPane bitmapImageRepForCachingDisplayInRect:trackPane.bounds];
@@ -1848,6 +1888,11 @@ static void checkSettingsMenu(Browser *app) {
         [app->floating[@"player"] layoutIfNeeded];
         [app->floating[@"sources"] layoutIfNeeded];
         checkGlassPanes(app);
+        choose(@"Appearance", flip);
+        [app->floating[@"player"] layoutIfNeeded];
+        check(app->transportContent.arrangedSubviews.lastObject == grid &&
+                  std::abs(NSMaxX(grid.frame) - NSWidth(app->transportContent.bounds) + 12) <= 1,
+              "the floating player can flip its controls");
         [glass performClick:nil];
         check(!entry(@"Appearance", @"Liquid Glass").state &&
                   app->playButton.window == app->floating[@"player"] &&
@@ -1861,6 +1906,9 @@ static void checkSettingsMenu(Browser *app) {
         check(app->playButton.window == app->window && NSHeight(app->transport.frame) == 64 &&
                   app->search.window == app->window && entry(@"Appearance", @"Light").state,
               "redocking restores the original panes without changing the theme");
+        check(choice.state && app->transportContent.arrangedSubviews.lastObject == grid,
+              "docking and theme changes preserve the transport preference");
+        choose(@"Appearance", flip);
     }
     choose(@"Appearance", @"Follow System");
     check(!NSApp.appearance && app->appearanceChoice.indexOfSelectedItem == 0, "restore the system theme");
@@ -2541,6 +2589,8 @@ static void checkConnections(TestBrowser *test, bool interactive) {
                   timeColumn.headerCell.alignment == NSTextAlignmentRight,
               "durations and their column heading align to the right");
         if (restoreRemote || restoreLocal) {
+            check(app->transportContent.arrangedSubviews.lastObject == app->transportButtons,
+                  "the flipped transport layout survives restart");
             if (CarbonSupportsGlass() && restoreRemote) {
                 check(!CarbonLiquidGlass() && app->sidebarBackdrop.hidden,
                       "an explicit Liquid Glass opt-out survives restart");
@@ -2859,14 +2909,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         check(!app->shuffleButton.state, "shuffle stays off for an empty queue");
         for (NSString *name in @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]) {
             app->window.appearance = [NSAppearance appearanceNamed:name];
-            for (NSButton *button in top.arrangedSubviews) {
-                button.state = NSControlStateValueOn;
-                check(hasWhiteIcon(button), "selected mode icons are white in both themes");
-                button.state = NSControlStateValueOff;
-                if ([name isEqual:NSAppearanceNameAqua]) {
-                    check(!hasWhiteIcon(button), "deselected light theme icons return to dark");
-                }
-            }
+            checkTransportButton(app, NO);
         }
         app->window.appearance = nil;
         [app configureOutput:nil];
@@ -3396,19 +3439,19 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         waitFor(app, "elapsed time and seek slider advance during playback", ^{
             return app->seek.doubleValue >= 1 && ![app->clockLabel.stringValue isEqual:@"0:00"];
         });
-        check(!app->playButton.state && app->playButton.image == ThemeIcon(@"media-playback-pause"),
-              "Play changes to a momentary Pause button while playing");
+        check(app->playButton.state && app->playButton.image == ThemeIcon(@"media-playback-pause"),
+              "Play stays highlighted while playing");
         obscure(YES);
         [app->playButton performClick:nil];
-        waitFor(app, "Pause releases and shows Play", ^bool {
-            return !app->playButton.state && app->playButton.image == ThemeIcon(@"media-playback-start");
+        waitFor(app, "Pause keeps the active highlight and shows Play", ^bool {
+            return app->playButton.state && app->playButton.image == ThemeIcon(@"media-playback-start");
         });
         obscure(NO);
         check(!app->spectrumTimer && !app->spectrumCapturing,
               "uncovering while paused keeps the analyzer idle");
         [app->playButton performClick:nil];
-        waitFor(app, "resume releases and shows Pause", ^bool {
-            return !app->playButton.state && app->playButton.image == ThemeIcon(@"media-playback-pause");
+        waitFor(app, "resume shows an active Pause button", ^bool {
+            return app->playButton.state && app->playButton.image == ThemeIcon(@"media-playback-pause");
         });
         waitFor(app, "resuming playback brings the analyzer back", ^{
             return app->spectrumCapturing && ![pixels() isEqual:idle];
@@ -3442,6 +3485,16 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         });
         CGFloat withArtX = NSMinX(display.frame);
         check(withArtX > noArtX && app->art.contents, "a cover opens space beside the title");
+        [app toggleTransportControls:nil];
+        [app->window layoutIfNeeded];
+        check(std::abs(NSMinX(slot.frame) - 12) <= 1 &&
+                  std::abs(NSMaxX(slot.frame) - NSMinX(display.frame)) <= 1 &&
+                  std::abs(NSMinX(app->transportButtons.frame) - NSMaxX(display.frame) - 12) <= 1 &&
+                  app->art.contents && app->playButton.state,
+              "flipping during playback keeps the cover on the far left and the controls active");
+        captureWindow(app->window, getenv("CARBON_FLIPPED_PNG"), interactive);
+        [app toggleTransportControls:nil];
+        [app->window layoutIfNeeded];
 
         /* a track change can retire the old stream before the new track has metadata. */
         [app displayTrack:MC_PLAYBACK_STOPPED stream:MC_PLAYBACK_STREAM_DESTROYED];
@@ -3499,7 +3552,8 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         [stop performClick:nil];
         check(stop.state == NSControlStateValueOff, "Stop releases after a click");
         waitFor(app, "stop reaches transport", ^{
-            return app->playButton.image == ThemeIcon(@"media-playback-start") && !app->activeTrack;
+            return !app->playButton.state && app->playButton.image == ThemeIcon(@"media-playback-start") &&
+                   !app->activeTrack;
         });
         check([app->song.stringValue isEqual:@"nothing playing"] && !bold(app->song, @"nothing playing") &&
                   app->credits.hidden && !app->credits.stringValue.length,
@@ -3593,6 +3647,22 @@ static void checkConnections(TestBrowser *test, bool interactive) {
             return [trackCell(app, @"Title", 0) isEqual:@"Song 000"] &&
                    [trackCell(app, @"Title", 2) isEqual:@"Song 123"];
         });
+        /* the first displayed row now maps to the second queue entry, an eight-second tone. */
+        app->tracks.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:@"Title" ascending:NO] ];
+        waitFor(app, "sort the queue with the tone first", ^bool {
+            return !app->rows.sorting && [app->rows sourceRow:0] == 1;
+        });
+        [app->tracks selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
+        [app->playButton performClick:nil];
+        waitFor(app, "Play after Stop starts at the top of the sorted queue despite another selection", ^bool {
+            auto current = app->playback->Queue();
+            return current && current->CurrentIndex() == 1 && app->playButton.state;
+        });
+        [stop performClick:nil];
+        waitFor(app, "queue playback stops", ^bool {
+            return !app->playButton.state && !app->activeTrack;
+        });
+        app->tracks.sortDescriptors = @[];
         check(oldClear && [NSApp sendAction:oldClear.action to:oldClear.target from:oldClear] &&
                   app->playback->Queue()->Size() == 3 &&
                   [app->activity.lastObject containsString:@"queue changed"],
@@ -3999,6 +4069,9 @@ static void checkConnections(TestBrowser *test, bool interactive) {
             }
             return false;
         };
+        NSMenuItem *flipItem =
+            [[[app settingsMenu] itemWithTitle:@"Appearance"].submenu itemWithTitle:@"Flip transport controls"];
+        check([NSApp sendAction:flipItem.action to:flipItem.target from:flipItem], "save the flipped layout");
         check(app->window.visible && (!interactive || onScreen()), "the library window is open before quit");
         [app showConnections:nil];
         NSTableView *servers =

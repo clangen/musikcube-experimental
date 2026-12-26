@@ -5,6 +5,7 @@
 
 namespace {
 constexpr CGFloat thumbWidth = 10, thumbHeight = 14;
+NSString *const flipPreference = @"FlipTransportControls";
 constexpr CGFloat transportGap = 5;
 constexpr CGFloat transportInset = 12;
 constexpr CGFloat transportVerticalInset = 6;
@@ -230,6 +231,24 @@ static constexpr NSTimeInterval coverTransition = 0.18;
         [self dockPlaybackAtTop:tag == PlaybackTop];
     }
 }
+- (BOOL)transportControlsFlipped {
+    return [carbon::Preferences()[flipPreference] boolValue];
+}
+- (void)positionTransportButtons {
+    /* move just the grid. the artwork and timeline keep their views and constraints. */
+    [transportButtons removeFromSuperview];
+    if (self.transportControlsFlipped) {
+        [transportContent addArrangedSubview:transportButtons];
+    } else {
+        [transportContent insertArrangedSubview:transportButtons atIndex:0];
+    }
+}
+- (void)toggleTransportControls:(id)sender {
+    BOOL flipped = !self.transportControlsFlipped;
+    carbon::SetPreference(flipPreference, @(flipped));
+    flipTransportChoice.state = flipped;
+    [self positionTransportButtons];
+}
 - (void)buildTransport {
     /* reveal the cover at its natural size as the space beside the title opens. */
     ArtworkSlot *artSlot = [ArtworkSlot new];
@@ -330,19 +349,18 @@ static constexpr NSTimeInterval coverTransition = 0.18;
             [view.heightAnchor constraintEqualToAnchor:group.heightAnchor].active = YES;
         }
     }
-    NSStackView *buttons = stack(@[ modes, actions ], YES);
-    buttons.spacing = buttonGap;
-    [buttons.widthAnchor constraintEqualToConstant:transportButtonsWidth].active = YES;
+    transportButtons = stack(@[ modes, actions ], YES);
+    transportButtons.spacing = buttonGap;
+    [transportButtons.widthAnchor constraintEqualToConstant:transportButtonsWidth].active = YES;
     for (NSStackView *group in @[ modes, actions ]) {
-        [group.widthAnchor constraintEqualToAnchor:buttons.widthAnchor].active = YES;
+        [group.widthAnchor constraintEqualToAnchor:transportButtons.widthAnchor].active = YES;
     }
-    transportContent = stack(@[ buttons, artSlot, display ], NO);
+    transportContent = stack(@[ artSlot, display ], NO);
     transportContent.distribution = NSStackViewDistributionFill;
     timeline.distribution = NSStackViewDistributionFill;
     [seek setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
 
-    [display.trailingAnchor constraintEqualToAnchor:transportContent.trailingAnchor constant:-transportInset]
-        .active = YES;
+    [self positionTransportButtons];
     transportContent.spacing = transportInset;
     [transportContent setCustomSpacing:0 afterView:artSlot];
     transportContent.edgeInsets =
@@ -396,6 +414,8 @@ static constexpr NSTimeInterval coverTransition = 0.18;
     if (CarbonSupportsGlass()) {
         item(appearance, @"Liquid Glass", self, @selector(toggleLiquidGlass:)).state = CarbonLiquidGlass();
     }
+    item(appearance, @"Flip transport controls", self, @selector(toggleTransportControls:)).state =
+        self.transportControlsFlipped;
     item(appearance, @"Appearance Settings…", self, @selector(showAppearance:), @",");
     item(menu, @"Activity Log", self, @selector(showActivity:));
     return menu;
@@ -449,9 +469,16 @@ static constexpr NSTimeInterval coverTransition = 0.18;
     if (!playback || !playButton.enabled) {
         return;
     }
-    if (command == MC_PLAYBACK_TOGGLE_PAUSE && !playback->CurrentTrack() && rows.count) {
-        [self playSelection:nil];
-        return;
+    if (command == MC_PLAYBACK_TOGGLE_PAUSE) {
+        /* Stop can leave a current queue entry. only an active transport should resume it. */
+        auto state = playback->State();
+        if (!state) {
+            return;
+        }
+        if (state->transport_state == MC_PLAYBACK_STOPPED) {
+            [self playRow:0];
+            return;
+        }
     }
     const auto result = playback->Control(command);
     if (result == MC_OK && command == MC_PLAYBACK_STOP) {
@@ -585,6 +612,7 @@ static constexpr NSTimeInterval coverTransition = 0.18;
     }
     const auto repeat = playbackState ? playbackState->repeat : MC_PLAYBACK_REPEAT_OFF;
     const bool muted = playbackState && playbackState->muted;
+    playButton.state = state != MC_PLAYBACK_STOPPED;
     playButton.image = ThemeIcon(playing ? @"media-playback-pause" : @"media-playback-start");
     shuffleButton.state = playbackState && playbackState->shuffled;
     repeatButton.state = repeat != MC_PLAYBACK_REPEAT_OFF;

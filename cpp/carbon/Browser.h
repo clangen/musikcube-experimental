@@ -205,7 +205,7 @@ struct TrackRow {
 
     NSWindow *window;
     DockView *dockView;
-    NSStackView *root, *transportContent;
+    NSStackView *root, *transportContent, *transportButtons;
     NSView *transport, *sideView;
     NSVisualEffectView *tabBackdrop, *sidebarBackdrop, *playbackBackdrop, *summaryBackdrop;
     NSMutableDictionary<NSString *, NSPanel *> *floating;
@@ -269,7 +269,7 @@ struct TrackRow {
     NSPanel *settingsPanel;
     NSStackView *equalizer;
     NSButton *eqEnabled;
-    __weak NSButton *glassChoice;
+    __weak NSButton *glassChoice, *flipTransportChoice;
     NSPopUpButton *eqPreset, *appearanceChoice, *visualizerChoice;
     NSArray<NSSlider *> *eqSliders;
     NSArray<NSTextField *> *eqReadouts;
@@ -319,6 +319,8 @@ struct TrackRow {
 - (void)updateTransport;
 - (void)updateArt;
 - (void)buildTransport;
+- (BOOL)transportControlsFlipped;
+- (void)toggleTransportControls:(id)sender;
 - (void)buildMenus;
 - (LibraryBar *)buildLibraryBar;
 - (void)folders:(id)sender;
@@ -382,6 +384,7 @@ struct TrackRow {
 - (std::vector<size_t>)selectedPositions;
 - (void)writeFinished:(mc_result)result;
 - (void)playSelection:(id)sender;
+- (void)playRow:(NSInteger)row;
 - (void)removeRows:(id)sender;
 - (void)queueSelection:(id)sender;
 - (void)addSelection:(id)sender;

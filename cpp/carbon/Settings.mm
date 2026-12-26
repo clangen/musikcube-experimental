@@ -119,6 +119,13 @@ static void redraw(NSView *view) {
         glassChoice = glass;
         [fields addObject:row(@"Effects", glass)];
     }
+    NSButton *flip = [NSButton checkboxWithTitle:@"Flip transport controls"
+                                          target:self
+                                          action:@selector(toggleTransportControls:)];
+    flip.identifier = @"flipTransportControls";
+    flip.state = self.transportControlsFlipped;
+    flipTransportChoice = flip;
+    [fields addObject:row(@"Playback", flip)];
     [fields addObject:row(@"Visualizer", visualizerChoice)];
     [self settings:@"Appearance" fields:fields];
 }

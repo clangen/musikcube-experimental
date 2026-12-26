@@ -206,14 +206,18 @@ static void menuEntry(NSMenu *m, NSString *title, Browser *app, SEL action, NSIn
     }
 }
 - (void)playSelection:(id)sender {
-    if (![self playbackMatchesTab] || rows.pending || !rows.count) {
+    [self playRow:MAX(0, tracks.selectedRow)];
+}
+- (void)playRow:(NSInteger)row {
+    if (![self playbackMatchesTab] || rows.pending || row < 0 || (size_t)row >= rows.count) {
         return;
     }
-    NSInteger i = [rows sourceRow:MAX(0, tracks.selectedRow)];
-    if (showingQueue && queue) {
-        [self reportQueueError:[self trackRow:MAX(0, tracks.selectedRow)].Unavailable()
-                                   ? MC_ERROR_NOT_FOUND
-                                   : playback->PlayQueueEntry(*queue, i)];
+    NSInteger i = [rows sourceRow:row];
+    if (showingQueue) {
+        if (queue) {
+            [self reportQueueError:[self trackRow:row].Unavailable() ? MC_ERROR_NOT_FOUND
+                                                                     : playback->PlayQueueEntry(*queue, i)];
+        }
         return;
     }
     if (!rows.reversed) {
@@ -224,7 +228,7 @@ static void menuEntry(NSMenu *m, NSString *title, Browser *app, SEL action, NSIn
         std::vector<size_t> positions(rows.count);
         std::iota(positions.rbegin(), positions.rend(), size_t{0});
         auto sorted = rows.list->CopyRows(positions.data(), positions.size());
-        [self reportQueueError:playback->Play(sorted, MAX(0, tracks.selectedRow))];
+        [self reportQueueError:playback->Play(sorted, row)];
     } catch (const api::Error &error) {
         [self reportQueueError:error.Result()];
     }
