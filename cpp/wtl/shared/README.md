@@ -10,18 +10,18 @@ Link `wtl-shared` and enable Common Controls v6 and per-monitor DPI awareness in
 wtl::Frame frame;
 wtl::ListView rows;
 
-// In WM_CREATE, before creating children
+/* in WM_CREATE, before creating children */
 if (!frame.Attach(m_hWnd)) {
     return -1;
 }
 
-// After creating a report list and inserting its columns
+/* after creating a report list and inserting its columns */
 rows.Attach(list);
 rows.FillColumn(0);
 wtl::Label::Attach(status);
 frame.SetAcrylic(preferences.acrylic);
 
-// After sizing the window, before the message loop
+/* after sizing the window, before the message loop */
 frame.Show(showCommand);
 ```
 
@@ -46,11 +46,64 @@ Acrylic is optional. `SetAcrylic` checks system support and user preferences. Ca
 
 Use `PaintPanel` with `FillPanel` and `DrawPanelText` for custom controls over the backdrop. Call `DrawPanelHighlight` after filling the panel to match the hover and selection colors. Use `PaintOpaque` for a solid surface. Handle `WM_PRINTCLIENT` with the same drawing code as `WM_PAINT` so live resize previews include your control.
 
+### Virtual lists
+
+For a report with `LVS_OWNERDATA`, derive from [ListViewModel](controls/list-view-model.h). Implement `Count()` and `Text(row, column)`. Forward the list's notifications with `return model.Notify(*notification, handled)` in its WTL `NOTIFY_ID_HANDLER`. Call `model.Refresh(list)` after creating the columns and when the data changes.
+
+Keep the callbacks fast. Use `Prefetch(first, last)` to request missing pages asynchronously. The range includes both endpoints. When a page arrives, call `ListView::RedrawVisible` on the UI thread.
+
+To draw a preview in the third column, pass `{ 2 }` to the model's base constructor and override `DrawCell`. Windows paints the native selection first. See `PresetModel` in the [demo](../demo/main.cpp). To replace a whole row, override `DrawRow` and return true.
+
+### Notification area
+
+Keep a [TrayIcon](controls/tray-icon.h) on the window's UI thread. Call `tray.Show(hwnd, icon, tooltip, restoreId, popup)` and hide the window only if it succeeds. Keep the icon and optional popup menu alive until `tray.Remove()` or window destruction. Activation and menu choices arrive as `WM_COMMAND` messages. In the restore handler, call `tray.Remove()` and show the window. If Explorer restarts, the icon registers again or posts the restore command if registration fails.
+
 ## Resize, dock and animate
 
 Create one `ChildLayout` per parent on each layout pass. Queue sibling positions with `Place` and call `Apply()` once. The frame handles live window resizing. For a custom splitter, call `Frame::BeginResize(hwnd)` on drag start and `Frame::EndResize(hwnd)` on release or capture loss. Defer expensive column fitting until `layout.Resizing()` is false.
 
 When one command changes both the contents and positions of native controls, create a `Frame::ScopedUpdate` before changing the first control and keep it alive through `layout.Apply()`. For example, switching views can add a list column while hiding the panes above it. The acrylic preview keeps the previous view visible until the new layout is ready. Keep the scope within the command handler so it ends before any asynchronous work returns.
+
+### Rows and columns
+
+[LinearLayout](layout/linear-layout.h) measures nested groups and queues their controls in a single `ChildLayout` batch. All controls share the same parent. Use device pixels for sizes, gaps and padding.
+
+```cpp
+using Box = wtl::LinearLayout;
+
+auto toolbar = Box::Row(scale(8), {
+    Box::Text(replay).Padding(scale(12), scale(6)),
+    Box::Control(slider).Flex(),
+    Box::Control(percent).Width(scale(48)),
+});
+auto page = Box::Column(scale(10), {
+    Box::Text(hint, Box::TextFlow::Wrap),
+    Box::Row(scale(8), {
+        Box::Control(preview).Flex(2),
+        Box::Control(inspector).Flex(),
+    }).Flex(),
+    toolbar,
+});
+
+wtl::ChildLayout layout(m_hWnd);
+page.Arrange(layout, bounds);
+layout.Apply();
+```
+
+The toolbar gets its height from the Replay caption plus padding on each side. The hint wraps at the available width. The middle row gets the remaining height and divides its width in two shares for the preview and one for the inspector.
+
+- `Arrange()` measures the current captions and fonts every time. Run it again after a resize, DPI change or caption change. If you need the preferred size before placing controls, call `Measure(availableWidth)`. It leaves windows and output rectangles untouched.
+- `Width(96)` requests a fixed width. `Width(96, 240)` sets a minimum and maximum. `Height()` works the same way. Flexible children share space above their minimums. If one reaches its maximum, the others share the rest. In a tight space, preferred sizes shrink first, then minimums shrink proportionally.
+- `Align(Box::Alignment::End)` lines up a control with the bottom of a row or the right edge of a column. The default is to stretch across that axis, subject to the size limits.
+- `Box::Region(rect)` reserves space for a splitter or another layout. `Arrange()` fills the rectangle before `Apply()`. Keep the referenced rectangles and window handles valid for the lifetime of the layout.
+
+### Splitters
+
+Keep a [Splitter](controls/splitter.h) per divider as a window member. Use `Splitter::Fixed(Splitter::Direction::Columns, 180)` for a sidebar that starts at 180 logical pixels. Use `Splitter::Proportional(Splitter::Direction::Rows, 0.4)` to give the upper pane 40% of the space remaining after both minimum heights.
+
+Call `Create(parent, name, arrange)` once. The callback runs when the user drags the divider or presses an arrow key. In that callback and on window resize, subtract the grip thickness from the available space and call `Position(available, minimumBefore, minimumAfter)` in device pixels. Use the result for the leading pane and place `Window()` between the panes. If your message loop handles Escape, call `CancelDrag()` before processing other shortcuts.
+
+Open **Layout...** to see a [three-pane layout](../demo/panes.h) with the default grip handles. The [Player example](../demo/player-example.h) uses `SetStyle(wtl::Splitter::Style::Plain)` to blend the dividers into the frame. Both `Splitter` and `DockSplitters` support this style. Tab to a divider to highlight it and resize with the arrow keys.
 
 ### Docking
 
@@ -59,9 +112,12 @@ Keep one `wtl::Docking` per frame. On a left click, choose what the user grabbed
 - **Bars** use `Docking::Bar`. A `DockBar` takes an available rectangle and a height in pixels. Use `Bounds(top)` to place the bar and `Remaining(top)` to lay out the next bar or the content. Pass the same rectangle and edge to the tab strip's `Arrange` method, which takes a `bottom` flag.
 - **Panes** use `Docking::Pane`. Choose a permanent anchor for the `DockTree`, such as the demo's animation table. Supply a callback to arrange a copy of the tree in logical units. On drop the second callback receives that exact tree. Keep the live tree alive throughout the drag.
 - **Dividers** use `SplitterCursor` on `WM_SETCURSOR` and `BeginResize` on button down. Provide the same layout function you use on window resize. The toolkit manages the frame preview and calls your optional save callback on release.
+- **Keyboard-accessible dividers** use [DockSplitters](layout/dock-splitters.h). Construct `DockSplitters<Tree>` with the tree and docking controller, then call `Create(parent, name, arrange)` once. Use the tree's default 4-pixel gap for plain dividers or pass 10 logical pixels as its fourth template argument for visible grips. After `tree.Arrange()`, call `splitters.Arrange(batch)` to place the dividers in the current gaps. They handle both dragging and arrow keys.
 - **Floating windows** are optional. Pass a callback to `Begin` to handle drops outside the frame. Use `FloatingPane::Create` to move the controls into their own window. Forward move and move-end messages to `TrackFloating` and `FinishFloating`. Call `Detach` before returning the controls to the dock.
 
 See [the demo's drag handlers](../demo/main.cpp) for a complete example. Use `DockGuide` directly only if you need to supply your own drag loop.
+
+In the [Player example](../demo/player-example.h), the transport reserves one edge. The outer column uses `Box::Region` to give the remaining space between the toolbar and summary to the dock tree. The tree divides that rectangle into panes. Inside each pane, a column puts the heading above its list. All three steps use one `ChildLayout` batch. A drag preview arranges a copy of the tree without moving any controls.
 
 ### Animation
 

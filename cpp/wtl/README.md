@@ -79,6 +79,13 @@ The [motion demo](demo/main.cpp) links the same `wtl-shared` library as the play
 - Drag **Speed** to any edge of the table. The shaded area shows where it will land. Drag the divider to resize the pane.
 - Drag **Speed** outside the window to float it. Drag its heading back to dock it, or press Alt+F4 in the floating window to return it to the left.
 - Drag the empty space beside the theme tabs or the text above **Replay** to move either bar to the top or bottom. Press Escape to cancel a drop.
+- Compare the curve previews with the slider's motion. The virtual table draws each preview using the same easing function as **Replay**.
+- Resize the window. The slider takes the space left over after the buttons and percentage readout fit.
+- Open **Layout...** and drag the dividers. The sidebar text wraps as its width changes. The horizontal divider adjusts the space above the three aligned tiles. Each tile shows its size in pixels.
+- Open **Player...** for a [library layout](demo/player-example.h) with native controls and sample tracks. Search for `Blue Hour` or change a category. The controls simulate playback silently.
+- Drag **Sources**, **Genre**, **Artist** or **Album** by its heading. Drop on a highlighted edge to split a pane or use the outer arrows to span the library. Escape cancels the drop. Drag a divider or tab to it and use the arrow keys.
+- Drag the artwork or track title to dock the transport above or below the library. **Flip controls** swaps the button grid and artwork within the transport. **Reset layout** restores the pane positions and bottom transport while keeping your search, selection and button order.
+- Choose **Hide to tray**. Click the notification icon to restore the window, or right-click it to restore or exit.
 
 Switch themes or toggle acrylic while resizing. Windows animation and transparency preferences apply.
 
