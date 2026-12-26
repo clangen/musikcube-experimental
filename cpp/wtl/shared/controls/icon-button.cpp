@@ -30,7 +30,7 @@ namespace wtl {
                     state |= ODS_NOFOCUSRECT;
                 }
 
-                // Let the owner supply toggle state and icon size for both screen and preview.
+                // Let the owner supply the highlight and icon size for both screen and preview.
                 const auto id = static_cast<UINT>(GetDlgCtrlID(hwnd));
                 DRAWITEMSTRUCT item { ODT_BUTTON, id, 0, ODA_DRAWENTIRE, state, hwnd, dc, bounds, 0 };
                 SendMessageW(GetParent(hwnd), WM_DRAWITEM, id, reinterpret_cast<LPARAM>(&item));
@@ -104,14 +104,15 @@ namespace wtl {
         FillRect(dc, &vertical, brush);
     }
 
-    void IconButton::Draw(const DRAWITEMSTRUCT& item, int iconSize, bool toggled) {
+    void IconButton::Draw(const DRAWITEMSTRUCT& item, int iconSize, bool highlighted) {
         const auto window = item.hwndItem;
         POINT cursor {};
         GetCursorPos(&cursor);
         ScreenToClient(window, &cursor);
         const bool enabled = IsWindowEnabled(window) != FALSE;
+        const bool pressed = enabled && (item.itemState & ODS_SELECTED);
         const ControlStyle::Button button { reinterpret_cast<HICON>(SendMessageW(window, BM_GETIMAGE, IMAGE_ICON, 0)),
-            iconSize, enabled, enabled && PtInRect(&item.rcItem, cursor), toggled || (item.itemState & ODS_SELECTED),
+            iconSize, enabled, enabled && PtInRect(&item.rcItem, cursor), enabled && (highlighted || pressed), pressed,
             (item.itemState & ODS_FOCUS) && !(item.itemState & ODS_NOFOCUSRECT) };
         PaintPanel(window, item.hDC, item.rcItem, [&](HDC dc) {
             ControlStyle::For(window).DrawButton(window, dc, item.rcItem, button);

@@ -19,17 +19,18 @@ namespace wtl {
             : ControlStyle(10, 2, 1) {}
 
             void DrawButton(HWND, HDC dc, RECT bounds, const Button& button) const override {
-                const auto& [icon, size, enabled, hovered, pressed, focused] = button;
+                const auto& [icon, size, enabled, hovered, active, pressed, focused] = button;
                 const auto& palette = Theme::Current();
                 const int centerX = (bounds.left + bounds.right - size) / 2;
                 const int centerY = (bounds.top + bounds.bottom - size) / 2;
-                COLORREF fill = pressed ? palette.controlPressed : hovered ? palette.controlHover : palette.control;
+                COLORREF fill = active ? palette.controlPressed : hovered ? palette.controlHover : palette.control;
                 SetDCBrushColor(dc, fill);
                 FillRect(dc, &bounds, (HBRUSH) GetStockObject(DC_BRUSH));
-                SetDCBrushColor(dc, palette.border);
+                const bool dark = Theme::IsDark();
+                SetDCBrushColor(dc, focused ? palette.accent : palette.border);
                 FrameRect(dc, &bounds, (HBRUSH) GetStockObject(DC_BRUSH));
 
-                if (pressed) {
+                if (active && dark) {
                     RECT inner = bounds;
                     InflateRect(&inner, -1, -1);
                     SetDCBrushColor(dc, palette.controlHover);
@@ -46,11 +47,6 @@ namespace wtl {
                     Gdiplus::SolidBrush shade(
                         Gdiplus::Color(disabledOverlayAlpha, GetRValue(fill), GetGValue(fill), GetBValue(fill)));
                     graphics.FillRectangle(&shade, x, y, size, size);
-                }
-
-                if (focused) {
-                    SetDCBrushColor(dc, palette.accent);
-                    FrameRect(dc, &bounds, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
                 }
             }
 
@@ -152,12 +148,12 @@ namespace wtl {
 
             void DrawButton(HWND window, HDC dc, RECT bounds, const Button& button) const override {
                 FillPanel(window, dc, bounds, Theme::Current().background);
-                if (button.pressed || button.hovered || button.focused) {
-                    const auto highlight = button.pressed ? PanelHighlight::Pressed : PanelHighlight::Hover;
+                if (button.highlighted || button.hovered || button.focused) {
+                    const auto highlight = button.highlighted ? PanelHighlight::Pressed : PanelHighlight::Hover;
                     DrawPanelHighlight(window, dc, bounds, highlight, button.focused);
                 }
-                const int x = (bounds.left + bounds.right - button.size) / 2;
-                const int y = (bounds.top + bounds.bottom - button.size) / 2;
+                const int x = (bounds.left + bounds.right - button.size) / 2 + (button.pressed ? 1 : 0);
+                const int y = (bounds.top + bounds.bottom - button.size) / 2 + (button.pressed ? 1 : 0);
                 DrawPanelIcon(dc, button.icon, x, y, button.size, button.enabled);
             }
 

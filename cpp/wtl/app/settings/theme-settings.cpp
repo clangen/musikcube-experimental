@@ -4,14 +4,15 @@
 namespace {
     constexpr auto ThemeKey = "WtlTheme";
     constexpr auto AcrylicKey = "WtlAcrylic";
+    constexpr auto FlipTransportControlsKey = "WtlFlipTransportControls";
     bool acrylicEnabled = true;
+    bool transportControlsFlipped = false;
     namespace api = musik::core::api;
 
-    bool SaveMode(wtl::Theme::Mode value) {
+    bool SaveAppearance(const mc_setting_entry& setting) {
         try {
             api::Settings settings(MC_SETTINGS_APPLICATION);
-            settings.SetInt(ThemeKey, static_cast<int32_t>(value));
-
+            settings.Write({ setting });
             return settings.Save() == MC_OK;
         }
         catch (const api::Error&) {
@@ -35,6 +36,7 @@ void InitializeTheme() {
         const api::Settings settings(MC_SETTINGS_APPLICATION);
         saved = settings.GetInt(ThemeKey, 0);
         acrylicEnabled = settings.GetBool(AcrylicKey, true);
+        transportControlsFlipped = settings.GetBool(FlipTransportControlsKey, false);
     }
     catch (const api::Error&) {
         // Use the system theme if the settings store is unavailable.
@@ -60,7 +62,7 @@ void InitializeTheme() {
 bool SetApplicationTheme(wtl::Theme::Mode value) {
     wtl::Theme::SetMode(value);
 
-    return SaveMode(value);
+    return SaveAppearance(api::Setting(ThemeKey, static_cast<int32_t>(value)));
 }
 
 bool AcrylicEnabled() {
@@ -69,12 +71,14 @@ bool AcrylicEnabled() {
 
 bool SetAcrylicEnabled(bool enabled) {
     acrylicEnabled = enabled;
-    try {
-        api::Settings settings(MC_SETTINGS_APPLICATION);
-        settings.SetBool(AcrylicKey, enabled);
-        return settings.Save() == MC_OK;
-    }
-    catch (const api::Error&) {
-        return false;
-    }
+    return SaveAppearance(api::Setting(AcrylicKey, enabled));
+}
+
+bool TransportControlsFlipped() {
+    return transportControlsFlipped;
+}
+
+bool SetTransportControlsFlipped(bool enabled) {
+    transportControlsFlipped = enabled;
+    return SaveAppearance(api::Setting(FlipTransportControlsKey, enabled));
 }

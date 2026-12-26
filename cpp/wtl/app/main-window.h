@@ -125,6 +125,7 @@ public:
         COMMAND_ID_HANDLER(IDM_RESET_LAYOUT, OnResetLayout)
         COMMAND_RANGE_HANDLER(IDM_THEME_SYSTEM, IDM_THEME_GRUVBOX, OnAppearance)
         COMMAND_ID_HANDLER(IDM_ACRYLIC, OnAppearance)
+        COMMAND_ID_HANDLER(IDM_FLIP_TRANSPORT_CONTROLS, OnAppearance)
         COMMAND_ID_HANDLER(IDM_AUDIO_SETTINGS, OnSettings)
         COMMAND_ID_HANDLER(IDM_ADVANCED_SETTINGS, OnSettings)
         COMMAND_ID_HANDLER(IDM_SERVER_SETTINGS, OnSettings)
@@ -363,6 +364,7 @@ private:
     void UpdatePlayback();
     void ControlPlayback(mc_playback_command command);
     void PlaySelection();
+    void PlayRow(int row);
 
     // Virtual lists
     bool IsActiveTrack(int row) const;

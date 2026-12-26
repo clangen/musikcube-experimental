@@ -11,6 +11,7 @@
 #include "shared/text/encoding.h"
 #include <musikcore/settings.hpp>
 #include "app/playback/transport-layout.h"
+#include "app/settings/theme-settings.h"
 
 namespace {
     constexpr int MinimumSidebarWidth = 158;
@@ -42,7 +43,7 @@ void FrameLayout::ArrangeFloatingPlayback(wtl::ChildLayout& layout, int header, 
             Pixels(host, y + std::max(0, height)) - top, visible);
     };
 
-    TransportLayout::Arrange(playback, coverView, visualizer, transport, coverReveal, move);
+    TransportLayout::Arrange(playback, coverView, visualizer, transport, coverReveal, TransportControlsFlipped(), move);
 }
 
 int FrameLayout::Pixels(HWND frame, int logical) const {
@@ -113,7 +114,7 @@ void FrameLayout::Arrange(wtl::ChildLayout& layout, const FrameControls& control
     move(controls.status, x, statusTop, area, StatusHeight);
     move(trackList.control, x, tracksTop, area, bottom - tracksTop - 2);
     if (!playbackFloating) {
-        ArrangeFixedPlayback(layout, controls, transport, coverReveal);
+        ArrangePlayback(layout, controls, transport, coverReveal);
     }
 
     layout.Apply();
@@ -134,43 +135,24 @@ wtl::DockBar FrameLayout::PlaybackBar(HWND frame) const {
     return { TabBar(frame).Remaining(!tabsBottom), Pixels(frame, PlaybackHeight) };
 }
 
-void FrameLayout::ArrangeFixedPlayback(
+void FrameLayout::ArrangePlayback(
     wtl::ChildLayout& layout, const FrameControls& controls, PlaybackPanel& transport, double coverReveal) const {
     HWND frame = layout.Parent();
     RECT client {};
     GetClientRect(frame, &client);
     const int width = Logical(frame, client.right);
     const int top = PlaybackY(Logical(frame, client.bottom));
-    const int side = SidebarWidth(sideWidth, width);
     auto scale = [&](int value) {
         return Pixels(frame, value);
     };
 
-    auto iconRow = [&](std::initializer_list<HWND> buttons, int offset) {
-        const int count = static_cast<int>(buttons.size());
-        const int spacing = scale(TransportLayout::ButtonGap);
-        const int left = scale(4);
-        const int usable = scale(side - 2) - (count - 1) * spacing;
-        int index = 0;
-
-        for (HWND button : buttons) {
-            const int start = usable * index / count;
-            const int end = usable * (index + 1) / count;
-            layout.Place(button, left + start + index * spacing, scale(top + offset), end - start,
-                scale(TransportLayout::ButtonHeight));
-            ++index;
-        }
-    };
-
-    constexpr int firstRow = (PlaybackHeight - 2 * TransportLayout::ButtonHeight - TransportLayout::ButtonGap) / 2;
-    constexpr int secondRow = firstRow + TransportLayout::ButtonHeight + TransportLayout::ButtonGap;
-    iconRow({ transport.shuffle, transport.repeat, transport.mute, controls.visualizer }, firstRow);
-    iconRow({ transport.previous, transport.playPause, transport.stop, transport.next }, secondRow);
-
+    const RECT playback { 0, top, width, top + PlaybackHeight };
     auto move = [&](HWND child, int x, int y, int w, int h, bool visible = true) {
-        layout.Place(child, scale(x), scale(y), scale(std::max(0, w)), scale(std::max(0, h)), visible);
+        const int left = scale(x), upper = scale(y);
+        layout.Place(child, left, upper, scale(x + std::max(0, w)) - left, scale(y + std::max(0, h)) - upper, visible);
     };
-    TransportLayout::PlaceDetails(side + 10, top, width - 5, controls.coverView, transport, coverReveal, move);
+    TransportLayout::Arrange(
+        playback, controls.coverView, controls.visualizer, transport, coverReveal, TransportControlsFlipped(), move);
 }
 
 void FrameLayout::ArrangeDisconnected(wtl::ChildLayout& layout, const FrameControls& controls, PlaybackPanel& transport,
@@ -181,22 +163,8 @@ void FrameLayout::ArrangeDisconnected(wtl::ChildLayout& layout, const FrameContr
     RECT body = PlaybackBar(frame).area;
 
     if (!playbackFloating) {
-        const int width = Logical(frame, body.right);
         const int top = playbackTop ? TopInset() : Logical(frame, body.bottom) - PlaybackHeight;
-        if (flexible) {
-            const RECT strip { 0, top, width, top + PlaybackHeight };
-            auto move = [&](HWND child, int x, int y, int w, int h, bool visible = true) {
-                const int left = Pixels(frame, x);
-                const int upper = Pixels(frame, y);
-                layout.Place(child, left, upper, Pixels(frame, x + std::max(0, w)) - left,
-                    Pixels(frame, y + std::max(0, h)) - upper, visible);
-            };
-
-            TransportLayout::Arrange(strip, controls.coverView, controls.visualizer, transport, coverReveal, move);
-        }
-        else {
-            ArrangeFixedPlayback(layout, controls, transport, coverReveal);
-        }
+        ArrangePlayback(layout, controls, transport, coverReveal);
 
         if (playbackTop) {
             body.top = Pixels(frame, top + PlaybackHeight);
@@ -298,29 +266,17 @@ void FrameLayout::ArrangeDocked(wtl::ChildLayout& layout, const FrameControls& c
     move(controls.equalizer, equalizer.left, equalizer.top + HeadingHeight, eqWidth, eqHeight - HeadingHeight,
         eqVisible);
 
-    // Apply all pane moves before measuring list columns. Fitting every track
-    // column during the drag would trigger another full list repaint per move.
-    auto finish = [&] {
-        layout.Apply();
-
-        if (!layout.Resizing()) {
-            trackList.FitColumns(std::max(scale(MinimumTracksWidth),
-                scale(trackWidth) - GetSystemMetricsForDpi(SM_CXVSCROLL, GetDpiForWindow(frame)) - scale(4)));
-        }
-    };
-
-    if (playbackFloating) {
-        finish();
-        return;
+    if (!playbackFloating) {
+        ArrangePlayback(layout, controls, transport, coverReveal);
     }
 
-    RECT client {};
-    frame.GetClientRect(&client);
-    int width = Logical(frame, client.right), height = Logical(frame, client.bottom);
-    const int top = PlaybackY(height);
-    const RECT playback { 0, top, width, top + PlaybackHeight };
-    TransportLayout::Arrange(playback, controls.coverView, controls.visualizer, transport, coverReveal, move);
-    finish();
+    // Apply all pane moves before measuring list columns. Fitting every track
+    // column during the drag would trigger another full list repaint per move.
+    layout.Apply();
+    if (!layout.Resizing()) {
+        trackList.FitColumns(std::max(scale(MinimumTracksWidth),
+            scale(trackWidth) - GetSystemMetricsForDpi(SM_CXVSCROLL, GetDpiForWindow(frame)) - scale(4)));
+    }
 }
 
 Divider FrameLayout::DividerAt(CWindow frame, POINT p, bool browseVisible) const {

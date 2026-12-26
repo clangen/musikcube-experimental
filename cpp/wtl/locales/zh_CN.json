@@ -18,6 +18,7 @@
     "all_albums": "所有专辑",
     "layout": "布局",
     "appearance": "外观",
+    "flip_transport_controls": "将播放控件移至右侧",
     "use_windows_setting": "跟随 Windows 设置",
     "light": "浅色",
     "dark": "深色",

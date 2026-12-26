@@ -18,6 +18,7 @@
     "all_albums": "すべてのアルバム",
     "layout": "レイアウト",
     "appearance": "外観",
+    "flip_transport_controls": "再生コントロールを右側に配置",
     "use_windows_setting": "Windows の設定に従う",
     "light": "ライト",
     "dark": "ダーク",

@@ -61,7 +61,7 @@ private:
     int LibraryBottomInset() const { return BottomInset() + (playbackTop ? 0 : ReservedPlaybackHeight()); }
     int PlaybackY(int height) const { return playbackTop ? TopInset() : height - BottomInset() - PlaybackHeight; }
 
-    void ArrangeFixedPlayback(
+    void ArrangePlayback(
         wtl::ChildLayout& layout, const FrameControls& controls, PlaybackPanel& transport, double coverReveal) const;
     int sidebarEdge = 0, categoryEdge = 0;
 };

@@ -13,7 +13,7 @@ namespace wtl {
         struct Button {
             HICON icon;
             int size;
-            bool enabled, hovered, pressed, focused;
+            bool enabled, hovered, highlighted, pressed, focused;
         };
         virtual void DrawButton(HWND window, HDC dc, RECT bounds, const Button& button) const = 0;
 

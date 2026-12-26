@@ -42,6 +42,12 @@ int wmain() {
         return 1;
     }
 
+    // A fresh profile uses the left-hand buttons. Changing the theme must
+    // leave the user's transport preference alone.
+    if (TransportControlsFlipped() || !SetTransportControlsFlipped(true) || !TransportControlsFlipped()) {
+        return 1;
+    }
+
     if (!SetApplicationTheme(wtl::Theme::Mode::Light)) {
         return 1;
     }
@@ -78,7 +84,9 @@ int wmain() {
 
     InitializeTheme();
 
-    if (wtl::Theme::GetMode() != wtl::Theme::Mode::Dark || AcrylicEnabled()) {
+    if (wtl::Theme::GetMode() != wtl::Theme::Mode::Dark || AcrylicEnabled() || !TransportControlsFlipped() ||
+        !settings.GetBool("WtlFlipTransportControls") || !SetTransportControlsFlipped(false))
+    {
         return 1;
     }
 
@@ -86,7 +94,9 @@ int wmain() {
         return 1;
     }
 
-    if (wtl::Theme::GetMode() != wtl::Theme::Mode::GruvboxDarkMedium) {
+    if (wtl::Theme::GetMode() != wtl::Theme::Mode::GruvboxDarkMedium || TransportControlsFlipped() ||
+        settings.GetBool("WtlFlipTransportControls", true))
+    {
         return 1;
     }
 

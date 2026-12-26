@@ -65,8 +65,12 @@ void PlaybackPanel::Update(api::Context& context, api::Playback* playback, CWind
     }
 
     bool playing = playbackState.transport_state == MC_PLAYBACK_PLAYING;
-    hasActiveTrack = playing || playbackState.transport_state == MC_PLAYBACK_PAUSED ||
-        playbackState.transport_state == MC_PLAYBACK_PREPARED;
+    const bool active = playbackState.transport_state != MC_PLAYBACK_STOPPED;
+    if (hasActiveTrack != active) {
+        // Paused and stopped both show the Play icon, but only paused is highlighted.
+        hasActiveTrack = active;
+        playPause.Invalidate(FALSE);
+    }
     if (playing != isPlaying) {
         isPlaying = playing;
         status.Invalidate(FALSE);

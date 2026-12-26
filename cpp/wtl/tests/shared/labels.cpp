@@ -412,6 +412,11 @@ namespace {
         SendMessageW(button, BM_SETIMAGE, IMAGE_ICON, reinterpret_cast<LPARAM>(LoadIconW(nullptr, IDI_APPLICATION)));
         SendMessageW(button, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
         assert(GetPixel(dc, 4, 4) == wtl::Theme::Current().controlPressed);
+        wtl::Theme::SetMode(wtl::Theme::Mode::Light);
+        SendMessageW(button, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
+        assert(GetPixel(dc, 0, 16) == wtl::Theme::Current().border);
+        assert(GetPixel(dc, 1, 16) == wtl::Theme::Current().controlPressed);
+        wtl::Theme::SetMode(wtl::Theme::Mode::Dark);
         DestroyWindow(button);
 
         // A slider's minimum need not be zero. Clicking its left edge should
@@ -448,7 +453,7 @@ namespace {
             return pixels[y * stride + x].rgbReserved;
         };
 
-        // The selected source has a stronger blue tint than a pressed button.
+        // The selected source has a stronger tint than a pressed button.
         const auto button = Child(parent, WC_BUTTONW, BS_OWNERDRAW | BS_ICON);
         assert(wtl::IconButton::Attach(button));
         SendMessageW(button, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
@@ -456,8 +461,6 @@ namespace {
         const auto base = alpha(0, 0);
         const auto pressed = alpha(30, 16);
         assert(base > 0 && pressed > base && pressed < 255);
-        DestroyWindow(button);
-
         const auto list = Child(parent, WC_LISTBOXW, LBS_OWNERDRAWFIXED | LBS_HASSTRINGS);
         SendMessageW(list, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L""));
         DRAWITEMSTRUCT row { ODT_LISTBOX, 0, 0, ODA_DRAWENTIRE, ODS_SELECTED | ODS_FOCUS, list, dc, bounds, 0 };
@@ -549,8 +552,16 @@ namespace {
         };
         checkSearch();
 
-        // Light selections use the white surface with a little backdrop showing through.
         wtl::Theme::SetMode(wtl::Theme::Mode::Light);
+        SendMessageW(button, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
+        GdiFlush();
+        const auto lightPressed = pixels[16 * stride + 30];
+        assert(GetPixel(dc, 0, 16) == wtl::Theme::Current().border);
+        assert(GetPixel(dc, 1, 16) == GetPixel(dc, 30, 16));
+        assert(lightPressed.rgbRed >= lightPressed.rgbBlue && lightPressed.rgbReserved == pressed);
+        DestroyWindow(button);
+
+        // Light selections use the white surface with a little backdrop showing through.
         wtl::DrawSidebarItem(
             row, false, nullptr, nullptr, wtl::SidebarMetrics(16), false, false, {}, wtl::SidebarButtonState::None);
         GdiFlush();

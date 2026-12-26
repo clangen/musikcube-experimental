@@ -42,6 +42,10 @@ Local and streaming tabs share the local queue. A tab with **Control playback on
 
 ### Layout
 
+Playback controls start on the left, with the artwork beside them. Turn on **Settings → Appearance → Flip transport controls** to put the controls on the right and the artwork on the far left. The app remembers your choice.
+
+After Stop, Play starts at the top of the current track list. After Pause, it resumes the current track. Double-click a track or press Enter to play the selected row.
+
 On Windows 11 22H2 or later, **Settings → Appearance → Acrylic background** adds a translucent backdrop to the main window. Library lists and their headings stay opaque. Floating windows keep their solid backgrounds. The setting is available when Windows transparency effects are on and high contrast is off.
 
 The main window and each floating pane follow the display scale of their own monitor. Use Ctrl++ and Ctrl+- to zoom in or out in 10% steps, and Ctrl+0 to reset to 100%. The main window resizes with the content up to the limits of the monitor’s work area. Maximized windows stay maximized.

@@ -6,3 +6,5 @@ void InitializeTheme();
 bool SetApplicationTheme(wtl::Theme::Mode mode);
 bool AcrylicEnabled();
 bool SetAcrylicEnabled(bool enabled);
+bool TransportControlsFlipped();
+bool SetTransportControlsFlipped(bool enabled);

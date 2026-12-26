@@ -50,12 +50,16 @@ namespace wtl {
 
     void DrawPanelHighlight(HWND window, HDC dc, RECT bounds, PanelHighlight highlight, bool focused, double opacity) {
         const auto& colors = Theme::Current();
-        auto color = colors.accent;
-        int alpha = 56;
+        auto color = colors.foreground;
+        int alpha = 38;
         constexpr float radius = 9;
+        const float scale = GetDpiForWindow(window) / float(USER_DEFAULT_SCREEN_DPI);
+        float border = focused ? scale : 0;
         if (highlight == PanelHighlight::Hover) {
-            color = colors.foreground;
             alpha = 26;
+        }
+        else if (highlight == PanelHighlight::Pressed && !Theme::IsDark()) {
+            border = 1;
         }
         else if (highlight == PanelHighlight::SidebarHover) {
             color = Theme::IsDark() ? RGB(255, 255, 255) : RGB(0, 0, 0);
@@ -71,11 +75,10 @@ namespace wtl {
             alpha = dark ? 76 : 230;
         }
         const auto fill = Tint(color, static_cast<BYTE>(alpha * opacity + 0.5));
-        const float scale = GetDpiForWindow(window) / float(USER_DEFAULT_SCREEN_DPI);
         Gdiplus::Graphics graphics(dc);
         graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
-        RoundedBox(graphics, bounds, radius * scale, fill, Tint(colors.accent), focused ? scale : 0);
+        RoundedBox(graphics, bounds, radius * scale, fill, Tint(focused ? colors.accent : colors.border), border);
     }
 
     void DrawPanelText(HWND window, HDC dc, const wchar_t* text, int length, RECT bounds, UINT format) {

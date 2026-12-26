@@ -94,9 +94,16 @@ LRESULT MainWindow::OnTheme(UINT, WPARAM, LPARAM, BOOL& handled) {
 }
 
 LRESULT MainWindow::OnAppearance(WORD, WORD id, HWND, BOOL&) {
-    const bool saved = id == IDM_ACRYLIC ? SetAcrylicEnabled(!AcrylicEnabled())
-                                         : SetApplicationTheme(static_cast<wtl::Theme::Mode>(id - IDM_THEME_SYSTEM));
-    this->ApplyTheme();
+    bool saved;
+    if (id == IDM_FLIP_TRANSPORT_CONTROLS) {
+        saved = SetTransportControlsFlipped(!TransportControlsFlipped());
+        Relayout();
+    }
+    else {
+        saved = id == IDM_ACRYLIC ? SetAcrylicEnabled(!AcrylicEnabled())
+                                  : SetApplicationTheme(static_cast<wtl::Theme::Mode>(id - IDM_THEME_SYSTEM));
+        ApplyTheme();
+    }
 
     if (!saved) {
         ::MessageBoxW(this->m_hWnd, Localize(L"theme_save_failed").c_str(), L"musikcube", MB_OK | MB_ICONWARNING);
@@ -247,9 +254,10 @@ LRESULT MainWindow::OnDrawItem(UINT, WPARAM id, LPARAM value, BOOL& handled) {
     if ((id >= IDC_SETTINGS && id <= IDC_VISUALIZERS) || (id >= Previous && id <= Next) || id == Shuffle ||
         id == Repeat || id == Mute)
     {
-        const bool toggled = (id == Shuffle && transport.shuffleActive) || (id == Repeat && transport.repeatActive) ||
+        const bool highlighted = (id == PlayPause && transport.hasActiveTrack) ||
+            (id == Shuffle && transport.shuffleActive) || (id == Repeat && transport.repeatActive) ||
             (id == Mute && transport.muteActive);
-        wtl::IconButton::Draw(*item, transport.toolIcons.Size(item->hwndItem), toggled);
+        wtl::IconButton::Draw(*item, transport.toolIcons.Size(item->hwndItem), highlighted);
 
         return TRUE;
     }

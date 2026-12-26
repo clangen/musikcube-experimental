@@ -38,14 +38,7 @@ namespace TransportLayout {
         return left - labelWidth - 2 * LabelGap;
     }
 
-    template<typename Move>
-    void PlaceDetails(
-        int info, int top, int right, HWND coverView, PlaybackPanel& transport, double coverReveal, Move&& move) {
-        // Advance the labels by the same fraction as the artwork and its gap.
-        const int coverWidth = (int) std::lround(CoverSize * coverReveal);
-        move(coverView, info, top + 5, coverWidth, CoverSize, coverWidth > 0);
-        info += (int) std::lround((CoverSize + CoverGap) * coverReveal);
-
+    template<typename Move> void PlaceDetails(int info, int top, int right, PlaybackPanel& transport, Move&& move) {
         const int volumeCenter = top + 20;
         const int textRight = PlaceVolume(transport, right - info, right, volumeCenter, move);
         const bool showCredits = transport.playingId || transport.loadingTrack;
@@ -59,12 +52,13 @@ namespace TransportLayout {
     }
 
     template<typename Move>
-    void Arrange(
-        RECT playback, HWND coverView, HWND visualizer, PlaybackPanel& transport, double coverReveal, Move&& move) {
-        const int left = playback.left;
+    void Arrange(RECT playback, HWND coverView, HWND visualizer, PlaybackPanel& transport, double coverReveal,
+        bool flipped, Move&& move) {
         const int top = playback.top;
         const int width = std::max(0L, playback.right - playback.left);
         const bool compact = width < CompactThreshold;
+        const int left = playback.left + 4;
+        const int right = playback.right - 4;
 
         const HWND options[] { transport.shuffle, transport.repeat, transport.mute, visualizer };
         const HWND buttons[] { transport.previous, transport.playPause, transport.stop, transport.next };
@@ -73,13 +67,17 @@ namespace TransportLayout {
 
         // In a narrow pane, place the artwork beside the buttons and move
         // the track details and seek bar into the space below both rows.
-        const int controlsWidth = std::max(0, width - 4);
+        const int controlsWidth = std::max(0, right - left);
         const int coverSize = std::min(CoverSize, controlsWidth / 4);
-        const int coverSpace = (int) std::lround((coverSize + 6) * coverReveal);
-        const int rowWidth = compact ? std::max(0, controlsWidth - coverSpace) : std::min(MaxButtonsWidth, width / 3);
-        const int rowLeft = compact ? left : left + 4;
-        const int rowTop = compact ? top + 3 : top + 7;
-        const int usable = rowWidth - (count - 1) * ButtonGap;
+        const int coverWidth = (int) std::lround(coverSize * coverReveal);
+        const int coverSpace = (int) std::lround((coverSize + CoverGap) * coverReveal);
+        const int rowWidth = compact ? std::min(MaxButtonsWidth, std::max(0, controlsWidth - coverSpace))
+                                     : std::min(MaxButtonsWidth, width / 3);
+        const int rowTop = top + (compact ? 3 : 6);
+        const int rowLeft = flipped ? right - rowWidth : left;
+        const int coverLeft = flipped ? left : compact ? right - coverWidth : rowLeft + rowWidth + CoverGap;
+        move(coverView, coverLeft, rowTop, coverWidth, coverSize, coverWidth > 0);
+        const int usable = std::max(0, rowWidth - (count - 1) * ButtonGap);
 
         for (int i = 0; i < count; ++i) {
             const int x = rowLeft + usable * i / count + i * ButtonGap;
@@ -89,12 +87,12 @@ namespace TransportLayout {
         }
 
         if (!compact) {
-            const int lastButtonRight = rowLeft + rowWidth;
-            PlaceDetails(lastButtonRight + CoverGap, top, playback.right - 5, coverView, transport, coverReveal, move);
+            // The labels follow the cover as it opens. The grid stays anchored to its edge.
+            const int detailsRight = flipped ? rowLeft - CoverGap : right;
+            PlaceDetails(coverLeft + coverSpace, top, detailsRight, transport, move);
             return;
         }
 
-        const int right = left + controlsWidth;
         const int volumeCenter = top + 73;
         const int textRight = PlaceVolume(transport, controlsWidth, right, volumeCenter, move);
         const bool showCredits = transport.playingId || transport.loadingTrack;
@@ -107,8 +105,5 @@ namespace TransportLayout {
         move(transport.elapsed, textLeft, seekTop, TimeWidth - 2, SeekHeight);
         move(transport.position, left + TimeWidth, seekTop, controlsWidth - 2 * TimeWidth, SeekHeight);
         move(transport.durationLabel, right - TimeWidth, seekTop, TimeWidth, SeekHeight);
-
-        const int coverWidth = (int) std::lround(coverSize * coverReveal);
-        move(coverView, left + rowWidth + 4, rowTop, coverWidth, coverSize, coverWidth > 0);
     }
 }

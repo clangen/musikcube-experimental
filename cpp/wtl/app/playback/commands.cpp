@@ -107,7 +107,12 @@ LRESULT MainWindow::OnPrevious(WORD, WORD, HWND, BOOL&) {
 }
 
 LRESULT MainWindow::OnPlayPause(WORD, WORD, HWND, BOOL&) {
-    this->ControlPlayback(MC_PLAYBACK_TOGGLE_PAUSE);
+    if (transport.hasActiveTrack) {
+        ControlPlayback(MC_PLAYBACK_TOGGLE_PAUSE);
+    }
+    else {
+        PlayRow(0);
+    }
     return 0;
 }
 
@@ -234,15 +239,20 @@ void MainWindow::UpdatePlayback() {
 }
 
 void MainWindow::PlaySelection() {
-    int row = trackList.control.GetNextItem(-1, LVNI_SELECTED);
+    PlayRow(trackList.control.GetNextItem(-1, LVNI_SELECTED));
+}
 
-    if (row < 0 || !trackList.window) {
+void MainWindow::PlayRow(int row) {
+    if (closing || !connections || !connections->Ready() || !trackList.window || row < 0 ||
+        row >= trackList.control.GetItemCount())
+    {
         return;
     }
 
+    const auto sourceRow = trackList.SourceRow(row);
     if (navigation.showQueue) {
         if (visibleQueue) {
-            const auto result = session.playback->PlayQueueEntry(*visibleQueue, trackList.SourceRow(row));
+            const auto result = session.playback->PlayQueueEntry(*visibleQueue, sourceRow);
             if (result == MC_ERROR_NOT_FOUND) {
                 session.activityLog.Append(Localize(L"queue_track_unavailable"));
             }
@@ -252,7 +262,7 @@ void MainWindow::PlaySelection() {
         }
     }
     else {
-        this->Report(this->session.playback->Play(this->trackList.window->Result(), this->trackList.SourceRow(row)));
+        Report(session.playback->Play(trackList.window->Result(), sourceRow));
     }
 }
 
