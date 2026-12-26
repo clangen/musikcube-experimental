@@ -8,6 +8,22 @@
 
 namespace api = musik::core::api;
 
+namespace {
+    struct VisiblePages {
+        size_t offset;
+        size_t limit;
+    };
+
+    /* skip the all row and any pinned selection. include the partially
+    visible bottom row, and request whole pages for the cache. */
+    VisiblePages PagesInView(CListViewCtrl list, bool pinned, size_t pageSize) {
+        const size_t first = std::max(0, list.GetTopIndex() - 1 - static_cast<int>(pinned));
+        const size_t last = first + std::max(1, list.GetCountPerPage());
+        const size_t offset = first / pageSize * pageSize;
+        return { offset, (last / pageSize + 1) * pageSize - offset };
+    }
+}
+
 static std::string_view FieldKey(CategoryField field) {
     switch (field) {
         case CategoryField::Genre:
@@ -423,6 +439,7 @@ void CategoryBrowser::Refresh(api::Context& contextValue, const api::Library& se
 
     for (auto field : { CategoryField::Artist, CategoryField::Album, CategoryField::Genre }) {
         auto& state = State(field);
+        state.pendingReveal.reset();
 
         if (!retrying) {
             state.revealName = revealNames[static_cast<size_t>(field)];
@@ -498,9 +515,17 @@ void CategoryBrowser::Refresh(api::Context& contextValue, const api::Library& se
         query.anchorKey = selected;
         query.limit = PageSize;
 
+        /* session restore may have scrolled far from the first page.
+        replace the visible pages together on a background refresh. */
+        if (scopeUnchanged && !selected && !state.pinned && !state.position) {
+            const auto pages = PagesInView(List(field), false, PageSize);
+            query.offset = pages.offset;
+            query.limit = std::min<size_t>(pages.limit, MC_CATEGORY_QUERY_MAX_LIMIT);
+        }
+
         try {
             library->GetRelatedCategories(*context, query,
-                [this, version, field, selected, clearedField, restoreMultiple, previousTotal,
+                [this, version, field, selected, clearedField, restoreMultiple, previousTotal, offset = query.offset,
                     previousSelectedRows = std::move(previousSelectedRows), oldSelection = std::move(oldSelection)](
                     mc_result result, api::CategoryPage page, std::string_view) mutable {
                     if (version != categoryGeneration) {
@@ -515,7 +540,23 @@ void CategoryBrowser::Refresh(api::Context& contextValue, const api::Library& se
                         return;
                     }
 
-                    current.entries.clear();
+                    /* an indexer notification can repeat the same results.
+                    compare both keys and labels before repainting. */
+                    auto& list = List(field);
+                    const bool sameRows = current.initialized && !current.pinned && !selected && !current.position &&
+                        current.selectedRows.empty() && current.total == page.total &&
+                        (current.entries.empty() || current.entries.begin()->first == offset) &&
+                        std::equal(page.entries.begin(), page.entries.end(), current.entries.begin(),
+                            current.entries.end(), [](const auto& next, const auto& prior) {
+                                return prior.second.key == next.key && prior.second.value == next.value;
+                            });
+                    if (!sameRows) {
+                        current.entries.clear();
+                        for (size_t i = 0; i < page.entries.size(); ++i) {
+                            current.entries.emplace(offset + i, std::move(page.entries[i]));
+                        }
+                    }
+
                     current.selectedRows.clear();
                     current.validationPages.clear();
                     current.pending.clear();
@@ -529,14 +570,11 @@ void CategoryBrowser::Refresh(api::Context& contextValue, const api::Library& se
                         current.pinned.reset();
                     }
 
-                    for (size_t i = 0; i < page.entries.size(); ++i) {
-                        current.entries.emplace(i, std::move(page.entries[i]));
-                    }
-
-                    auto& list = List(field);
                     updatingCategories = true;
                     const int rows = RowCount(field);
-                    list.SetItemCountEx(rows, LVSICF_NOSCROLL);
+                    if (list.GetItemCount() != rows) {
+                        list.SetItemCountEx(rows, LVSICF_NOSCROLL);
+                    }
                     int selection = -1;
 
                     if (selected && page.anchorIndex && *page.anchorIndex < static_cast<size_t>(rows - 1)) {
@@ -546,7 +584,9 @@ void CategoryBrowser::Refresh(api::Context& contextValue, const api::Library& se
                         selection = 1;
                     }
 
-                    list.SetItemState(-1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+                    if (list.GetSelectedCount() || list.GetNextItem(-1, LVNI_FOCUSED) >= 0) {
+                        list.SetItemState(-1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+                    }
 
                     if (restoreMultiple && !invalidRestore) {
                         current.selectedRows = std::move(previousSelectedRows);
@@ -598,8 +638,15 @@ void CategoryBrowser::Refresh(api::Context& contextValue, const api::Library& se
                         heading += L" (filter: '" + current.nameFilter + L"')";
                     }
 
-                    Heading(field).SetWindowText(heading.c_str());
-                    list.Invalidate(FALSE);
+                    auto& label = Heading(field);
+                    std::wstring previous(label.GetWindowTextLength() + 1, L'\0');
+                    previous.resize(label.GetWindowText(previous.data(), static_cast<int>(previous.size())));
+                    if (previous != heading) {
+                        label.SetWindowText(heading.c_str());
+                    }
+                    if (!sameRows) {
+                        list.Invalidate(FALSE);
+                    }
                     ValidateSelectionPages(field);
                     LoadVisible();
                     RevealCategory(field, version);
@@ -725,15 +772,19 @@ void CategoryBrowser::LoadPage(CategoryField field, size_t offset) {
 
                 current.retryCounts.erase(offset);
                 auto& list = List(field);
-
-                // Keep a bounded window of metadata around the viewport.
-                size_t top =
-                    static_cast<size_t>(std::max(0, list.GetTopIndex() - 1 - static_cast<int>(!!current.pinned)));
-                size_t firstKept = top / PageSize > 3 ? (top / PageSize - 3) * PageSize : 0;
-                size_t lastKept = (top / PageSize + 5) * PageSize;
-                current.entries.erase(current.entries.begin(), current.entries.lower_bound(firstKept));
-                current.entries.erase(current.entries.lower_bound(lastKept), current.entries.end());
                 lists[static_cast<size_t>(field)].RedrawVisible(offset + 1 + !!current.pinned, page.entries.size());
+
+                /* keep both the current and destination pages until the
+                list can scroll. then trim around the new viewport. */
+                TryReveal(field);
+                if (!current.pendingReveal) {
+                    size_t top =
+                        static_cast<size_t>(std::max(0, list.GetTopIndex() - 1 - static_cast<int>(!!current.pinned)));
+                    size_t firstKept = top / PageSize > 3 ? (top / PageSize - 3) * PageSize : 0;
+                    size_t lastKept = (top / PageSize + 5) * PageSize;
+                    current.entries.erase(current.entries.begin(), current.entries.lower_bound(firstKept));
+                    current.entries.erase(current.entries.lower_bound(lastKept), current.entries.end());
+                }
 
                 ValidateSelectionPages(field);
 
@@ -762,6 +813,7 @@ void CategoryBrowser::PageFailed(CategoryField field, size_t offset, mc_result e
 
     state.retryCounts.erase(offset);
     state.failed.insert(offset);
+    state.pendingReveal.reset();
 
     if (state.selectionPending || state.validationPages.count(offset)) {
         ResetSelection(field);
@@ -789,6 +841,7 @@ void CategoryBrowser::InitialPageFailed(mc_result error) {
 void CategoryBrowser::RevealCategories(const std::array<std::string, 3>& names) {
     for (auto field : { CategoryField::Genre, CategoryField::Artist, CategoryField::Album }) {
         auto& state = State(field);
+        state.pendingReveal.reset();
         state.revealName = names[static_cast<size_t>(field)];
 
         if (state.initialized && !state.loading) {
@@ -797,8 +850,46 @@ void CategoryBrowser::RevealCategories(const std::array<std::string, 3>& names) 
     }
 }
 
+void CategoryBrowser::TryReveal(CategoryField field) {
+    auto& state = State(field);
+    if (!state.pendingReveal) {
+        return;
+    }
+
+    auto& list = List(field);
+    const auto [index, top] = *state.pendingReveal;
+    if (list.GetTopIndex() != top || index >= state.total) {
+        /* the user scrolled while the query was in flight. */
+        state.pendingReveal.reset();
+        return;
+    }
+
+    /* `EnsureVisible()` can put the target at either edge of the list.
+    load the surrounding rows first so even a page boundary never
+    leaves a whole pane of placeholders during session restore. */
+    const size_t rows = std::max(1, list.GetCountPerPage()) + 1;
+    const size_t first = index > rows ? index - rows : 0;
+    const size_t last = std::min(state.total - 1, index + rows);
+    for (size_t offset = first / PageSize * PageSize; offset <= last; offset += PageSize) {
+        if (state.failed.count(offset)) {
+            state.pendingReveal.reset();
+            return;
+        }
+        if (!state.entries.count(offset)) {
+            LoadPage(field, offset);
+            return;
+        }
+    }
+
+    state.pendingReveal.reset();
+    const auto target = state.entries.find(index);
+    if (target != state.entries.end() && target->second.value == state.revealName) {
+        list.EnsureVisible(static_cast<int>(index + 1 + !!state.pinned), FALSE);
+    }
+}
+
 void CategoryBrowser::RevealCategory(CategoryField field, size_t version) {
-    const auto& state = State(field);
+    auto& state = State(field);
     const auto& name = state.revealName;
 
     if (name.empty()) {
@@ -809,9 +900,10 @@ void CategoryBrowser::RevealCategory(CategoryField field, size_t version) {
         return entry.second.value == name;
     });
 
+    const int top = List(field).GetTopIndex();
     if (cached != state.entries.end()) {
-        List(field).EnsureVisible(static_cast<int>(cached->first + 1 + !!state.pinned), FALSE);
-        LoadVisible();
+        state.pendingReveal = PendingReveal { cached->first, top };
+        TryReveal(field);
         return;
     }
 
@@ -834,9 +926,9 @@ void CategoryBrowser::RevealCategory(CategoryField field, size_t version) {
     lookup.limit = PageSize;
 
     try {
-        library->FilterCategoriesByName(
-            *context, lookup, [this, field, version](mc_result result, api::CategoryPage page, std::string_view) {
-                if (version != categoryGeneration || result == MC_ERROR_CANCELLED) {
+        library->FilterCategoriesByName(*context, lookup,
+            [this, field, version, top, name](mc_result result, api::CategoryPage page, std::string_view) {
+                if (version != categoryGeneration || result == MC_ERROR_CANCELLED || State(field).revealName != name) {
                     return;
                 }
 
@@ -845,7 +937,6 @@ void CategoryBrowser::RevealCategory(CategoryField field, size_t version) {
                     return;
                 }
 
-                const auto& name = State(field).revealName;
                 auto entry = std::find_if(page.entries.begin(), page.entries.end(), [&](const auto& item) {
                     return item.value == name;
                 });
@@ -861,8 +952,11 @@ void CategoryBrowser::RevealCategory(CategoryField field, size_t version) {
 
                 try {
                     library->GetRelatedCategories(*context, query,
-                        [this, field, version](mc_result status, api::CategoryPage anchored, std::string_view) {
-                            if (version != categoryGeneration || status == MC_ERROR_CANCELLED) {
+                        [this, field, version, top, name](
+                            mc_result status, api::CategoryPage anchored, std::string_view) {
+                            if (version != categoryGeneration || status == MC_ERROR_CANCELLED ||
+                                State(field).revealName != name)
+                            {
                                 return;
                             }
 
@@ -871,13 +965,9 @@ void CategoryBrowser::RevealCategory(CategoryField field, size_t version) {
                                 return;
                             }
 
-                            auto& list = List(field);
-
-                            if (anchored.anchorIndex && list.GetItemCount() > 1 &&
-                                *anchored.anchorIndex < static_cast<size_t>(list.GetItemCount() - 1))
-                            {
-                                list.EnsureVisible(static_cast<int>(*anchored.anchorIndex + 1), FALSE);
-                                LoadVisible();
+                            if (anchored.anchorIndex) {
+                                State(field).pendingReveal = PendingReveal { *anchored.anchorIndex, top };
+                                TryReveal(field);
                             }
                         });
                 }
@@ -905,6 +995,7 @@ void CategoryBrowser::RetryPages() {
     for (auto field : { CategoryField::Genre, CategoryField::Artist, CategoryField::Album }) {
         auto& state = State(field);
         state.retryPending.clear();
+        TryReveal(field);
         ValidateSelectionPages(field);
 
         if (state.selectionPending && state.validationPages.empty() && selectionReady) {
@@ -924,12 +1015,9 @@ void CategoryBrowser::LoadVisible() {
             continue;
         }
 
-        int top = std::max(0, list.GetTopIndex() - 1 - static_cast<int>(!!state.pinned));
-        int last = top + std::max(1, list.GetCountPerPage());
-        size_t firstPage = static_cast<size_t>(top) / PageSize * PageSize;
-
-        for (size_t offset = firstPage; offset < state.total && offset <= static_cast<size_t>(last); offset += PageSize)
-        {
+        const auto pages = PagesInView(list, state.pinned.has_value(), PageSize);
+        const size_t end = std::min(state.total, pages.offset + pages.limit);
+        for (size_t offset = pages.offset; offset < end; offset += PageSize) {
             LoadPage(field, offset);
         }
     }

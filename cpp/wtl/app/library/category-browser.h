@@ -61,6 +61,11 @@ public:
     bool updatingCategories = false;
 
 private:
+    struct PendingReveal {
+        size_t index;
+        int top;
+    };
+
     struct PageState : FieldView {
         std::map<size_t, musik::core::api::CategoryEntry> entries;
         std::set<size_t> pending;
@@ -69,6 +74,7 @@ private:
         std::set<size_t> validationPages;
         std::map<size_t, unsigned> retryCounts;
         std::string revealName;
+        std::optional<PendingReveal> pendingReveal;
         size_t filterGeneration = 0;
         bool loading = false;
         bool selectionPending = false;
@@ -92,6 +98,7 @@ private:
     CStatic& Heading(CategoryField field);
     void LoadPage(CategoryField field, size_t offset);
     void RevealCategory(CategoryField field, size_t version);
+    void TryReveal(CategoryField field);
     void ValidateSelectionPages(CategoryField field);
     void ResetSelection(CategoryField field);
     void PageFailed(CategoryField field, size_t offset, mc_result error);
