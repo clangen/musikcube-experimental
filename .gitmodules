@@ -1,3 +1,0 @@
-[submodule "wtl"]
-	path = cpp/wtl/build-deps/wtl
-	url = https://github.com/Win32-WTL/WTL.git

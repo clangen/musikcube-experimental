@@ -13,3 +13,7 @@
 /build/
 
 /dotnet/launcher/build/
+
+# Local outputs left by earlier Windows builds
+/cpp/wtl/build/
+/cpp/wtl/build-deps/

@@ -8,21 +8,14 @@ API is experimental, with safe wrappers, raw interoperability, and native tests.
 
 ## Build bindings and examples
 
-From the repository root, run `node build.js`. This builds and stages the sibling
-`musikcube` SDK once, then builds the Rust, .NET, and C++ examples against it.
-Build the Swift package separately for [macOS](#swift-on-macos) or [iOS](#swift-on-ios).
-The WinUI and WTL examples require Windows. The Windows build also requires the
-Visual Studio C++ tools with ATL, the .NET SDK, the x64 MSVC Rust toolchain,
-libclang, and the WTL headers. Initialize the pinned WTL submodule from the
-repository root with `git submodule update --init -- cpp/wtl/build-deps/wtl`.
-Set `WTL_ROOT` to use a different WTL checkout.
+Run `node build.js` to stage the sibling `musikcube` SDK and build the Rust and
+.NET examples. To use an installed SDK, pass `--sdk <path>` or set `MUSIKCORE_SDK`.
+Build Swift separately for [macOS](#swift-on-macos) or [iOS](#swift-on-ios).
 
-To use an existing installed SDK, run `node build.js --sdk C:/path/to/sdk` or
-set `MUSIKCORE_SDK`. Each language can also be built separately with
-`node rust/script/build.js`, `node dotnet/script/build.js`, or
-`node cpp/script/build.js`. The .NET and C++ scripts use `build/sdk` by default;
-pass `--sdk <path>` or set `MUSIKCORE_SDK` to choose another SDK. The Rust
-script builds the sibling core when no SDK is specified. On Windows, the shared `bin/` directory contains `musikcube-egui.exe`, `musikcube-ratatui.exe`, `musikcube-ratatui-desktop.exe`, `musikcube-wtl.exe`, `musikcube-winui.exe`, and their runtime files.
+For individual builds, run `node rust/script/build.js` or `node dotnet/script/build.js`.
+Rust builds the sibling core by default. The .NET script defaults to `build/sdk`.
+WinUI requires Windows. The native AppKit and WinAPI players now live in
+the musikcube repository under `src/musikcube/`.
 
 ```text
 rust/
@@ -248,128 +241,6 @@ The `.ready` case carries a named snapshot. Times use `Duration`. Track IDs are
 library-scoped and display-only rows can have a nil ID. `Category` now aliases
 `TrackField`, so a switch over category keys needs a default case. The
 public C ABI is unchanged.
-
-### macOS launcher
-
-To build the combined app, pass the extracted macOS terminal distribution
-from the matching musikcube build alongside the SDK. For example, with
-sibling checkouts and the default SDK on Apple Silicon, run
-
-```sh
-node cpp/script/build.js --standalone ../musikcube/dist/4.0.0/musikcube_4.0.0_macos_arm64
-open bin/musikcube.app
-```
-
-The launcher and both players share one bundled runtime. The musikcube
-release script builds this combined app automatically. With the SDK alone,
-the example builds just the graphical player at the same path.
-
-Choose **Open in Terminal** or **Open desktop player**. The arrow beside
-the terminal opens a menu of installed terminals, including Terminal.app,
-Alacritty, Ghostty, iTerm2 and kitty. Choosing one saves it and updates the
-button without starting the player. **Remember my preference** skips the
-chooser on future launches. Hold Option while opening the app to clear this
-preference. The launcher will prompt every time until you check the box again,
-even if you close the chooser immediately. Your terminal and custom command
-settings are preserved. If the preferred terminal disappears, the chooser reopens.
-
-Choose **Custom…** to browse for an application or enter an executable path
-such as `~/bin/my-terminal`. Enter arguments separately, for example
-`start -- {musikcube}`. The launcher substitutes the bundled player’s full
-path for the standalone `{musikcube}` argument or appends it when omitted.
-Quotes group words and backslashes escape characters. Arguments go directly
-to the program, without shell expansion. iTerm2 may ask you to confirm
-opening the executable.
-
-### AppKit settings
-
-Run `node cpp/script/build.js` from the repository root to stage
-`bin/musikcube.app` and `bin/musikcube-appkit`. Both use
-`~/.config/musikcube/apps/appkit.json` for appearance, pane layout, window
-position and track columns. AppKit and egui share saved connections, streaming
-options, open tabs and the selected library in `apps/connections.json`.
-Passwords are plain text. Both files are created with owner-only access.
-Restart the other frontend to pick up changes.
-
-On first use, AppKit imports `apps/carbon.json` if present. Otherwise it checks
-the old command-line build’s macOS preferences, then the bundle’s preferences.
-It keeps the selected library and adds other named egui connections as closed
-tabs. The original files stay in place.
-Set `XDG_CONFIG_HOME` to use a separate config root without importing macOS
-preferences. `MUSIKCUBE_GUI_CONFIG` overrides just the frontend directory
-and uses `server.conf` for connections.
-
-### Arranging panes in AppKit
-
-Drag **Library**, **Genres**, **Artists**, **Albums**, or **Equalizer** by its
-heading. Drop on an arrow in the middle of another pane or near its edge to
-split that pane. The four outer arrows dock across the whole library area.
-The highlight shows where the pane will land. Drag the gap between panes to
-resize them. Tracks stays in the main window.
-
-Drag empty space on the library tab bar to move it to the top or bottom, or
-choose **Settings → Layout → Dock Tabs at Bottom**. Dragging an individual tab
-still reorders libraries. The tab bar stays attached to the window.
-
-Playback controls start on the left with artwork beside them. Choose
-**Settings → Appearance → Flip transport controls** to put the buttons on the
-right and artwork at the far left. AppKit remembers this choice between launches.
-
-Choose **Settings → Appearance → Peak meter colors** to switch the status
-spectrum from monochrome to green, yellow, orange and red. The colored grid
-stays faintly visible while playback is stopped and fades behind the readout.
-
-Drag the song title to dock playback at the top or bottom. When playback and
-tabs share an edge, the tabs sit on the outside. Drag a pane outside
-the window to float it. Drag its title bar back to a target to redock it, or
-close the floating window to return it to its previous position. Press Escape
-to cancel a drag.
-
-AppKit remembers the docked layout and divider positions. Use **Settings →
-Layout → Reset Layout** to bring back all floating panes and restore the default
-arrangement.
-
-### Now Playing in AppKit
-
-After Stop, Play starts at the top of the current list in its displayed
-order, even if another row is selected. After Pause, Play resumes the same
-track. To play a specific row, double-click it or select it and press Return.
-
-Drag tracks, genres, artists, albums or playlists onto **Now Playing** in the
-sidebar. Category drops respect the search and other filters. A playlist drop
-adds the entire playlist, including duplicate entries. You can also right-click
-a playlist and choose **Add to Queue**.
-
-**Now Playing** stays open as you switch tabs. Local and streaming tabs share
-one queue that can mix tracks from different libraries. When **Control playback
-on server** is enabled for a connection, its tab shows that server's queue and
-controls playback there. Switching tabs leaves playback running on each device.
-If that server disconnects, reconnect to use its queue and controls again.
-The **Library** column identifies each track's source.
-Offline tracks appear as tinted rows with dashes. You can move or delete them
-while disconnected. Playback skips them until their library reconnects.
-To add queue entries to a playlist, switch to that library's tab and select
-only tracks from that library.
-
-Drag rows to reorder the local queue or a regular playlist. Server-controlled
-queues support moving one row at a time. Click a sorted column heading until
-its arrow disappears to restore the original order. Press Delete to remove
-selected rows, or right-click **Now Playing** and choose **Clear Queue**.
-
-**Settings → Activity Log** shows playback errors and warnings. Select messages
-and press Command+C to copy them. Scroll up to pause automatic scrolling.
-
-### AppKit UI tests
-
-After building the C++ examples on macOS, run the AppKit checks in the background.
-
-```sh
-cmake --build build/appkit --target appkit-check
-ctest --test-dir build/appkit -R '^appkit.library$' --output-on-failure
-```
-
-Set `APPKIT_TEST_INTERACTIVE=1` on the CTest command to include macOS window
-focus changes and the external projectM window. This brings AppKit to the front.
 
 ## Native Windows x64 setup
 

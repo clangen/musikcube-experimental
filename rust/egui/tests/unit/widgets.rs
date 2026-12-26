@@ -130,9 +130,9 @@ fn light_transport_keeps_dark_icons_on_highlighted_buttons() {
 fn list_colors_match_desktop_themes() {
     let ctx = egui::Context::default();
     for (mode, theme) in [
-        ("Light", include_str!("../../../../cpp/wtl/themes/light/theme.json")),
-        ("Dark", include_str!("../../../../cpp/wtl/themes/dark/theme.json")),
-        ("Gruvbox", include_str!("../../../../cpp/wtl/themes/gruvbox/theme.json")),
+        ("Light", include_str!("../../../../shared/themes/light/theme.json")),
+        ("Dark", include_str!("../../../../shared/themes/dark/theme.json")),
+        ("Gruvbox", include_str!("../../../../shared/themes/gruvbox/theme.json")),
     ] {
         let appearance: crate::appearance::Appearance =
             serde_json::from_value(serde_json::json!({"mode": mode})).unwrap();

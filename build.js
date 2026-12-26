@@ -14,9 +14,7 @@ else if (args.length) {
 try {
     run(process.execPath, [join(root, 'rust/script/build.js'), ...(sdk ? ['--sdk', sdk] : [])], root);
     sdk ||= join(root, 'build/sdk');
-    for (const binding of ['dotnet', 'cpp']) {
-        run(process.execPath, [join(root, binding, 'script/build.js'), '--sdk', sdk], root);
-    }
+    run(process.execPath, [join(root, 'dotnet/script/build.js'), '--sdk', sdk], root);
 } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

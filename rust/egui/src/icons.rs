@@ -4,7 +4,7 @@ use eframe::egui::{self, Color32, Painter, Pos2, Rect, emath::GuiRounding, pos2,
 // so egui works without a theme directory on every supported platform.
 macro_rules! fluent {
     ($name:literal) => {
-        include_bytes!(concat!("../../../cpp/wtl/themes/gruvbox/icons/", $name, ".ico"))
+        include_bytes!(concat!("../../../shared/themes/gruvbox/icons/", $name, ".ico"))
     };
 }
 

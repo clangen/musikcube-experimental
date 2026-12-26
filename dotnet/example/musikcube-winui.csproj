@@ -20,9 +20,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\bindings\Musikcore.csproj" />
-    <Content Include="..\..\cpp\wtl\themes\gruvbox\icons\*.ico" Link="Assets\Fluent\%(Filename)%(Extension)"
+    <Content Include="..\..\shared\themes\gruvbox\icons\*.ico" Link="Assets\Fluent\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\..\cpp\wtl\themes\LICENSE" Link="Assets\Fluent\LICENSE"
+    <Content Include="..\..\shared\themes\LICENSE" Link="Assets\Fluent\LICENSE"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\TrackDrag.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.250916003" />
