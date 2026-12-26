@@ -18,6 +18,7 @@ namespace docking {
     class DockTree {
     public:
         static constexpr int SplitterGap = Gap;
+        static constexpr size_t MaxSplitters = PaneCount - 1;
         static_assert(static_cast<size_t>(Anchor) < PaneCount, "The anchor must be a valid pane ID");
         using HiddenPanes = std::bitset<PaneCount>;
 
@@ -156,6 +157,10 @@ namespace docking {
 
             return split->horizontal ? ResizeAxis::Horizontal : ResizeAxis::Vertical;
         }
+
+        /* report only visible gaps. a host can reuse its splitter
+        controls in this order after panes move or disappear. */
+        template<class Visit> void ForEachSplitter(Visit visit) const { VisitSplitters(this->root.get(), visit); }
 
         std::wstring Serialize() const {
             std::wstring output;
@@ -496,8 +501,42 @@ namespace docking {
             return ReorderSplit(*node.first, item, target, edge) || ReorderSplit(*node.second, item, target, edge);
         }
 
-        // The resize cursor and drag must agree at intersections. Search the
-        // innermost splits first and ignore gaps next to a hidden subtree.
+        /* the visible grip uses the exact gap. mouse hit testing can
+        extend it a little into the two adjacent panes. */
+        static Rect SplitterBounds(const Node& node, int padding) {
+            const Rect& a = node.first->bounds;
+            const Rect& b = node.second->bounds;
+            if (Empty(a) || Empty(b)) {
+                return {};
+            }
+
+            Rect gap = node.bounds;
+            if (node.horizontal) {
+                gap.left = a.right - padding;
+                gap.right = b.left + padding;
+            }
+            else {
+                gap.top = a.bottom - padding;
+                gap.bottom = b.top + padding;
+            }
+            return gap;
+        }
+
+        template<class Visit> static void VisitSplitters(const Node* node, Visit& visit) {
+            if (!node || !node->split) {
+                return;
+            }
+
+            const auto gap = SplitterBounds(*node, 0);
+            if (!Empty(gap)) {
+                visit(gap, node->horizontal ? ResizeAxis::Horizontal : ResizeAxis::Vertical);
+            }
+            VisitSplitters(node->first.get(), visit);
+            VisitSplitters(node->second.get(), visit);
+        }
+
+        /* use the innermost split at intersections so the cursor and
+        the drag always refer to the same divider. */
         static Node* SplitterAt(Node* node, Point point) {
             if (!node || !node->split) {
                 return nullptr;
@@ -511,25 +550,7 @@ namespace docking {
                 return second;
             }
 
-            const Rect& a = node->first->bounds;
-            const Rect& b = node->second->bounds;
-
-            if (Empty(a) || Empty(b)) {
-                return nullptr;
-            }
-
-            Rect gap = node->bounds;
-
-            if (node->horizontal) {
-                gap.left = a.right - SplitterHitPadding;
-                gap.right = b.left + SplitterHitPadding;
-            }
-            else {
-                gap.top = a.bottom - SplitterHitPadding;
-                gap.bottom = b.top + SplitterHitPadding;
-            }
-
-            return Inside(gap, point) ? node : nullptr;
+            return Inside(SplitterBounds(*node, SplitterHitPadding), point) ? node : nullptr;
         }
 
         static void Write(const Node& node, std::wstring& output) {

@@ -24,7 +24,8 @@ endif()
 if(MUSIKCUBE_WTL_TESTS)
     enable_testing()
 
-    foreach(test IN ITEMS display-scale tab-strip list-position activity-log child-layout buffered-paint frame labels dock-guide list-view animation menu)
+    foreach(test IN ITEMS display-scale tab-strip list-position activity-log child-layout linear-layout
+            buffered-paint frame labels dock-guide list-view list-view-model splitter animation menu)
         add_executable(wtl-${test}-test tests/shared/${test}.cpp shared/controls.manifest)
         target_link_libraries(wtl-${test}-test PRIVATE wtl-shared)
         add_test(NAME wtl-${test} COMMAND wtl-${test}-test)
@@ -32,7 +33,7 @@ if(MUSIKCUBE_WTL_TESTS)
 
     find_program(CLANG_FORMAT NAMES clang-format)
     if(CLANG_FORMAT)
-        file(GLOB_RECURSE format_sources CONFIGURE_DEPENDS shared/*.cpp shared/*.h tests/shared/*.cpp demo/*.cpp)
+        file(GLOB_RECURSE format_sources CONFIGURE_DEPENDS shared/*.cpp shared/*.h tests/shared/*.cpp demo/*.cpp demo/*.h)
         if(NOT MUSIKCUBE_WTL_SHARED_ONLY)
             file(GLOB_RECURSE app_sources CONFIGURE_DEPENDS app/*.cpp app/*.h tests/app/*.cpp)
             list(APPEND format_sources ${app_sources})
