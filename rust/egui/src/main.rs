@@ -282,6 +282,13 @@ fn main() -> Result<()> {
             cc.egui_ctx.set_zoom_factor(0.9);
             if browse {
                 if let Some(window) = cc.winit_window() {
+                    #[cfg(windows)]
+                    {
+                        use winit::platform::windows::{BackdropType, WindowExtWindows};
+                        // On Windows set_blur is a no-op. Ask DWM for the same acrylic as WTL.
+                        window.set_system_backdrop(BackdropType::TransientWindow);
+                    }
+                    #[cfg(not(windows))]
                     window.set_blur(true);
                 }
                 Ok(Box::new(browser::Browser::new(

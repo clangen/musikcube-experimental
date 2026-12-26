@@ -19,6 +19,7 @@ raw-window-handle = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 rfd = { version = "0.15", default-features = false }
+winit = { version = "0.30.13", default-features = false }
 
 [features]
 checks = []
