@@ -36,6 +36,11 @@ constexpr size_t playlistHeading = 2;
 
 enum class SidebarGlyph { Add, Right, Down };
 
+constexpr NSInteger maxSpectrumBands = 64;
+using SpectrumLevels = std::array<float, maxSpectrumBands>;
+NSInteger spectrumBands(CGFloat width);
+int litRows(float level);
+
 struct ControlStyle {
     static const ControlStyle &current();
     virtual void drawButton(NSButton *button, BOOL hovering) const = 0;
@@ -51,6 +56,7 @@ struct ControlStyle {
     virtual NSColor *sidebarText(bool selected) const;
     void drawAcceptedSearch(NSRect bounds) const;
     void drawSidebarButton(NSRect bounds, SidebarGlyph glyph, CGFloat hover, bool pressed) const;
+    void drawSpectrum(NSRect bounds, const SpectrumLevels &levels, bool colored, CGFloat captionWidth) const;
     const CGFloat sidebarInset;
     const double selectionFade;
 
@@ -101,6 +107,7 @@ NSInteger AppKitThemeIndex();
 void ApplyAppKitTheme(NSInteger index);
 BOOL AppKitSupportsGlass();
 BOOL AppKitLiquidGlass();
+BOOL PeakMeterColorsEnabled();
 NSColor *AppKitTint();
 void SetAppKitTint(NSColor *color);
 NSColor *ThemeColor(NSString *key);
@@ -269,7 +276,7 @@ struct TrackRow {
     NSPanel *settingsPanel;
     NSStackView *equalizer;
     NSButton *eqEnabled;
-    __weak NSButton *glassChoice, *flipTransportChoice;
+    __weak NSButton *glassChoice, *flipTransportChoice, *peakMeterChoice;
     NSPopUpButton *eqPreset, *appearanceChoice, *visualizerChoice;
     NSArray<NSSlider *> *eqSliders;
     NSArray<NSTextField *> *eqReadouts;
@@ -402,6 +409,7 @@ struct TrackRow {
 - (void)showAppearance:(id)sender;
 - (void)applyLiquidGlass;
 - (void)toggleLiquidGlass:(id)sender;
+- (void)togglePeakMeterColors:(id)sender;
 - (void)chooseTheme:(NSMenuItem *)sender;
 - (void)configureOutput:(id)sender;
 - (void)settings:(NSString *)name view:(NSView *)view;

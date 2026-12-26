@@ -7,6 +7,7 @@ constexpr NSSize initialSettingsSize = {400, 200};
 constexpr NSSize tintSize = {52, 25};
 constexpr CGFloat preampWidth = 160;
 NSString *const glassPreference = @"LiquidGlass";
+NSString *const peakMeterPreference = @"PeakMeterColors";
 } // namespace
 
 BOOL AppKitSupportsGlass() {
@@ -20,6 +21,9 @@ BOOL AppKitSupportsGlass() {
 BOOL AppKitLiquidGlass() {
     NSNumber *saved = appkit::Preferences()[glassPreference];
     return AppKitSupportsGlass() && (!saved || saved.boolValue);
+}
+BOOL PeakMeterColorsEnabled() {
+    return [appkit::Preferences()[peakMeterPreference] boolValue];
 }
 
 void CenterDialog(NSWindow *dialog, NSWindow *parent, NSSize size) {
@@ -126,8 +130,21 @@ static void redraw(NSView *view) {
     flip.state = self.transportControlsFlipped;
     flipTransportChoice = flip;
     [fields addObject:row(@"Playback", flip)];
+    NSButton *meter = [NSButton checkboxWithTitle:@"Peak meter colors"
+                                           target:self
+                                           action:@selector(togglePeakMeterColors:)];
+    meter.identifier = @"peakMeterColors";
+    meter.state = PeakMeterColorsEnabled();
+    peakMeterChoice = meter;
+    [fields addObject:row(@"Status bar", meter)];
     [fields addObject:row(@"Visualizer", visualizerChoice)];
     [self settings:@"Appearance" fields:fields];
+}
+- (void)togglePeakMeterColors:(id)sender {
+    BOOL enabled = !PeakMeterColorsEnabled();
+    appkit::SetPreference(peakMeterPreference, @(enabled));
+    peakMeterChoice.state = enabled;
+    spectrumView.needsDisplay = YES;
 }
 - (void)applyLiquidGlass {
     BOOL enabled = AppKitLiquidGlass();

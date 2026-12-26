@@ -983,6 +983,7 @@ the keys for every matching value, including those outside the visible page. */
 }
 - (void)clearTracks {
     [rows clear];
+    spectrumView.hidden = YES;
     queue.reset();
     manualSort = nil;
     selectionIds.clear();
@@ -1076,6 +1077,7 @@ the keys for every matching value, including those outside the visible page. */
     return {[rows trackAtRow:row], showingQueue ? [self queueOrigin:[rows sourceRow:row]] : QueueOrigin{}};
 }
 - (void)trackResultsChanged {
+    spectrumView.hidden = !rows.count;
     if (!draggedPlaylist && dragCategory < 0) {
         internalDrag = NO;
     }

@@ -416,6 +416,8 @@ static constexpr NSTimeInterval coverTransition = 0.18;
     }
     item(appearance, @"Flip transport controls", self, @selector(toggleTransportControls:)).state =
         self.transportControlsFlipped;
+    item(appearance, @"Peak meter colors", self, @selector(togglePeakMeterColors:)).state =
+        PeakMeterColorsEnabled();
     item(appearance, @"Appearance Settings…", self, @selector(showAppearance:), @",");
     item(menu, @"Activity Log", self, @selector(showActivity:));
     return menu;

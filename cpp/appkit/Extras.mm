@@ -1,9 +1,7 @@
 #import "Browser.h"
 
 static constexpr NSTimeInterval spectrumInterval = 1. / 15;
-static constexpr NSInteger maxBands = 64;
 namespace {
-constexpr NSInteger minBands = 8, bandWidth = 12;
 constexpr double attackSeconds = 0.033;
 constexpr double decayPerSecond = 0.044 / 0.045;
 constexpr double lowHz = 65, highHz = 11050;
@@ -15,19 +13,21 @@ constexpr NSSize activitySize = {680, 320};
 constexpr CGFloat activityColumnWidth = 1100;
 constexpr CGFloat uriWidth = 400;
 } // namespace
-static constexpr int spectrumRows = 8;
-
-static int litRows(float level) { return std::clamp(int(std::ceil(level * spectrumRows)), 0, spectrumRows); }
 
 @interface Spectrum : NSView {
-    std::array<float, maxBands> levels;
+    appkit::SpectrumLevels levels;
     NSInteger bands;
     NSTimeInterval lastUpdate;
 }
+@property(nonatomic, weak) NSTextField *caption;
 - (BOOL)updateFrame:(BOOL)playing context:(const mc_context *)context;
 - (void)clear;
 @end
 @implementation Spectrum
+- (void)captionResized:(NSNotification *)notification {
+    /* the duration and size arrive after the initial track count, even when the timer is idle. */
+    self.needsDisplay = YES;
+}
 - (void)clear {
     levels.fill(0);
     lastUpdate = 0;
@@ -47,8 +47,11 @@ static int litRows(float level) { return std::clamp(int(std::ceil(level * spectr
     float attack = -std::expm1(-elapsed / attackSeconds);
     float fall = elapsed * decayPerSecond;
     lastUpdate = now;
-    NSInteger count = std::clamp((NSInteger)NSWidth(self.bounds) / bandWidth, minBands, maxBands);
+    NSInteger count = appkit::spectrumBands(NSWidth(self.bounds));
     bool changed = count != bands;
+    if (count < bands) {
+        std::fill(levels.begin() + count, levels.begin() + bands, 0.f);
+    }
     bands = count;
     int lower = 1,
         upper = available ? std::clamp(int(highHz * fftSize / rate), int(bands + 1), binCount) : binCount;
@@ -68,7 +71,7 @@ static int litRows(float level) { return std::clamp(int(std::ceil(level * spectr
         float previous = levels[band];
         levels[band] =
             peak > previous ? previous + attack * (peak - previous) : std::max(peak, previous - fall);
-        if (litRows(previous) != litRows(levels[band])) {
+        if (appkit::litRows(previous) != appkit::litRows(levels[band])) {
             changed = true;
         }
     }
@@ -78,26 +81,9 @@ static int litRows(float level) { return std::clamp(int(std::ceil(level * spectr
     return std::any_of(levels.begin(), levels.begin() + bands, [](float level) { return level > 0; });
 }
 - (void)drawRect:(NSRect)dirty {
-    if (!AppKitLiquidGlass()) {
-        [ThemeColor(@"background") setFill];
-        NSRectFill(self.bounds);
-    }
-    [ThemeColor(@"spectrumBackground") setFill];
-    NSRect cells[maxBands * spectrumRows];
-    NSInteger count = 0;
-    CGFloat width = NSWidth(self.bounds);
-    CGFloat h = (NSHeight(self.bounds) - 2) / spectrumRows;
-    for (NSInteger band = 0; band < bands; ++band) {
-        CGFloat x = std::floor(band * width / bands);
-        CGFloat next = std::floor((band + 1) * width / bands);
-        int rows = litRows(levels[band]);
-        for (int row = 0; row < rows; ++row) {
-            cells[count++] = NSMakeRect(x, 1 + row * h, next - x - 2, std::max(1., h - 1));
-        }
-    }
-    if (count) {
-        NSRectFillList(cells, count);
-    }
+    NSTextField *caption = self.caption;
+    CGFloat width = caption.stringValue.length ? NSWidth(caption.frame) : 0;
+    appkit::ControlStyle::current().drawSpectrum(self.bounds, levels, PeakMeterColorsEnabled(), width);
 }
 @end
 
@@ -121,7 +107,14 @@ static int litRows(float level) { return std::clamp(int(std::ceil(level * spectr
 
 @implementation Browser (Extras)
 - (void)startSpectrum {
-    spectrumView = [Spectrum new];
+    Spectrum *meter = [Spectrum new];
+    meter.caption = status;
+    meter.hidden = !rows.count;
+    [NSNotificationCenter.defaultCenter addObserver:meter
+                                           selector:@selector(captionResized:)
+                                               name:NSViewFrameDidChangeNotification
+                                             object:status];
+    spectrumView = meter;
     spectrumView.translatesAutoresizingMaskIntoConstraints = NO;
     [summaryPanel addSubview:spectrumView positioned:NSWindowBelow relativeTo:status];
     [NSLayoutConstraint activateConstraints:@[

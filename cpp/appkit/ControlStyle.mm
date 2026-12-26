@@ -4,6 +4,7 @@
 
 namespace {
 constexpr CGFloat disabledOpacity = 0.4;
+constexpr int spectrumRows = 8;
 
 bool highlighted(NSButton *button) {
     return button.enabled && (button.state == NSControlStateValueOn || button.highlighted);
@@ -28,6 +29,31 @@ bool darkAppearance() {
     NSString *appearance = [NSAppearance.currentDrawingAppearance
         bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
     return [appearance isEqual:NSAppearanceNameDarkAqua];
+}
+
+NSColor *rgb(int r, int g, int b) {
+    return [NSColor colorWithSRGBRed:r / 255. green:g / 255. blue:b / 255. alpha:1];
+}
+
+NSColor *meterColor(int row, bool isDark) {
+    static NSArray *light = @[ rgb(50, 157, 110), rgb(209, 159, 36), rgb(221, 120, 47), rgb(209, 76, 66) ];
+    static NSArray *dark = @[ rgb(57, 210, 114), rgb(255, 207, 54), rgb(255, 145, 40), rgb(255, 86, 76) ];
+    constexpr int colors[spectrumRows] = {0, 0, 0, 1, 2, 2, 3, 3};
+    return (isDark ? dark : light)[colors[row]];
+}
+
+void drawCaptionBackground(NSRect bounds, CGFloat width, NSColor *background, bool dark) {
+    /* keep the entire caption on a steady background, even when it fills the strip. */
+    constexpr CGFloat padding = 4, feather = 96;
+    CGFloat radius = width / 2 + padding + feather;
+    CGFloat fade = feather / (2 * radius);
+    NSColor *center = [background colorWithAlphaComponent:(dark ? 152 : 232) / 255.];
+    NSColor *edge = [background colorWithAlphaComponent:0];
+    NSGradient *gradient =
+        [[NSGradient alloc] initWithColorsAndLocations:edge, 0., center, fade, center, 1 - fade, edge, 1., nil];
+    [gradient drawFromPoint:NSMakePoint(NSMidX(bounds) - radius, NSMidY(bounds))
+                    toPoint:NSMakePoint(NSMidX(bounds) + radius, NSMidY(bounds))
+                    options:0];
 }
 
 /* keep the endpoints fixed even when AppKit changes the native knob width. */
@@ -224,6 +250,73 @@ void appkit::ControlStyle::drawSidebarButton(NSRect bounds, SidebarGlyph glyph, 
     }
     [[ink colorWithAlphaComponent:0.59 + 0.27 * hover] setStroke];
     [path stroke];
+}
+
+NSInteger appkit::spectrumBands(CGFloat width) {
+    constexpr NSInteger minimum = 8, bandWidth = 12;
+    return std::clamp(NSInteger(width) / bandWidth, minimum, maxSpectrumBands);
+}
+
+int appkit::litRows(float level) { return std::clamp(int(std::ceil(level * spectrumRows)), 0, spectrumRows); }
+
+void appkit::ControlStyle::drawSpectrum(NSRect bounds, const SpectrumLevels &levels, bool colored,
+                                        CGFloat captionWidth) const {
+    bool dark = darkAppearance();
+    bool lightMeter = colored && !dark;
+    NSColor *background = ThemeColor(lightMeter ? @"panel" : @"background");
+    if (lightMeter || !AppKitLiquidGlass()) {
+        [background setFill];
+        NSRectFill(bounds);
+    }
+
+    /* resize the idle grid without waking the audio timer. keep the gaps pixel-aligned on Retina. */
+    NSInteger bands = spectrumBands(NSWidth(bounds));
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    CGFloat scale = CGContextConvertSizeToDeviceSpace(context, CGSizeMake(1, 0)).width;
+    NSInteger width = std::lround(NSWidth(bounds) * scale);
+    NSInteger height = std::lround(NSHeight(bounds) * scale) - 2;
+    if (width < 3 * bands || height < spectrumRows) {
+        return;
+    }
+
+    CGContextSaveGState(context);
+    CGContextTranslateCTM(context, NSMinX(bounds), NSMinY(bounds));
+    CGContextScaleCTM(context, 1 / scale, 1 / scale);
+    int lit[maxSpectrumBands];
+    for (NSInteger band = 0; band < bands; ++band) {
+        lit[band] = litRows(levels[band]);
+    }
+    for (int row = 0; row < spectrumRows; ++row) {
+        NSColor *color = colored ? meterColor(row, dark) : ThemeColor(@"spectrumBackground");
+        [color setFill];
+        NSInteger bottom = 1 + row * height / spectrumRows + (row ? 1 : 0);
+        NSInteger top = 1 + (row + 1) * height / spectrumRows;
+        /* batch the lit and unlit cells so each row needs at most two fills. */
+        CGRect active[maxSpectrumBands], idle[maxSpectrumBands];
+        size_t activeCount = 0, idleCount = 0;
+        for (NSInteger band = 0; band < bands; ++band) {
+            NSInteger left = band * width / bands;
+            NSInteger right = (band + 1) * width / bands - 2;
+            CGRect cell = CGRectMake(left, bottom, right - left, top - bottom);
+            if (row < lit[band]) {
+                active[activeCount++] = cell;
+            } else if (colored) {
+                idle[idleCount++] = cell;
+            }
+        }
+        if (activeCount) {
+            CGContextFillRects(context, active, activeCount);
+        }
+        if (idleCount) {
+            CGContextSetAlpha(context, 33 / 255.);
+            CGContextFillRects(context, idle, idleCount);
+            CGContextSetAlpha(context, 1);
+        }
+    }
+    CGContextRestoreGState(context);
+    if (colored && captionWidth > 0) {
+        drawCaptionBackground(bounds, captionWidth, background, dark);
+    }
 }
 
 const appkit::ControlStyle &appkit::ControlStyle::current() {

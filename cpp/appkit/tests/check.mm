@@ -1721,6 +1721,28 @@ static void checkGlassPanes(Browser *app) {
     }
 }
 
+static void checkPeakMeter(NSView *view, bool dark) {
+    NSRect bounds = NSMakeRect(0, 0, 480, 26);
+    NSBitmapImageRep *bitmap = render(view, bounds, ^{
+        appkit::SpectrumLevels levels{};
+        levels.fill(1);
+        appkit::ControlStyle::current().drawSpectrum(bounds, levels, true, 144);
+    });
+    auto rgb = [](int r, int g, int b) {
+        return [NSColor colorWithSRGBRed:r / 255. green:g / 255. blue:b / 255. alpha:1];
+    };
+    check(matchesColor([bitmap colorAtX:2 y:23], dark ? rgb(57, 210, 114) : rgb(50, 157, 110)) &&
+              matchesColor([bitmap colorAtX:2 y:14], dark ? rgb(255, 207, 54) : rgb(209, 159, 36)) &&
+              matchesColor([bitmap colorAtX:2 y:8], dark ? rgb(255, 145, 40) : rgb(221, 120, 47)) &&
+              matchesColor([bitmap colorAtX:2 y:2], dark ? rgb(255, 86, 76) : rgb(209, 76, 66)),
+          "the eight peak meter rows use the WTL palette from green to red");
+    auto red = [&](NSInteger x) {
+        return [[bitmap colorAtX:x y:2] colorUsingColorSpace:NSColorSpace.sRGBColorSpace].redComponent;
+    };
+    check(red(2) > red(122) && red(122) > red(242) && std::abs(red(242) - red(182)) < .01,
+          "only the edges of the caption backing fade");
+}
+
 static void checkSettingsMenu(Browser *app) {
     NSMenu *menu = [app settingsMenu];
     [menu update];
@@ -1748,6 +1770,15 @@ static void checkSettingsMenu(Browser *app) {
         check([NSApp sendAction:item.action to:item.target from:item], "perform settings menu command");
         [app->window layoutIfNeeded];
     };
+    NSString *meter = @"Peak meter colors";
+    NSButton *colors = (NSButton *)findView(app->settingsPanel.contentView, @"peakMeterColors");
+    check(colors && !colors.state && !entry(@"Appearance", meter).state,
+          "the status spectrum defaults to monochrome");
+    choose(@"Appearance", meter);
+    check(colors.state && entry(@"Appearance", meter).state, "the menu enables peak meter colors in settings");
+    [colors performClick:nil];
+    check(!entry(@"Appearance", meter).state, "the settings checkbox restores the monochrome spectrum");
+
     NSString *flip = @"Flip transport controls";
     auto grid = app->transportContent.arrangedSubviews.firstObject;
     auto display = app->transportContent.arrangedSubviews.lastObject;
@@ -2624,6 +2655,10 @@ static void checkTerminalArguments() {
                   timeColumn.headerCell.alignment == NSTextAlignmentRight,
               "durations and their column heading align to the right");
         if (restoreRemote || restoreLocal) {
+            if (restoreRemote) {
+                check(PeakMeterColorsEnabled(), "peak meter colors survive restart");
+                [app togglePeakMeterColors:nil];
+            }
             check(app->transportContent.arrangedSubviews.lastObject == app->transportButtons,
                   "the flipped transport layout survives restart");
             if (AppKitSupportsGlass() && restoreRemote) {
@@ -2869,6 +2904,9 @@ static void checkTerminalArguments() {
                          : [NSApp.appearance.name
                                isEqual:i == 2 ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua],
                   "toolbar switches appearance");
+            if (i) {
+                checkPeakMeter(app->spectrumView, i == 2);
+            }
         }
         check(app->visualizerChoice.numberOfItems == api::ListVisualizers(*app->core).size(),
               "visualizer selector lists installed providers");
@@ -3602,6 +3640,9 @@ static void checkTerminalArguments() {
         waitFor(app, "idle analyzer clears", ^{
             return !app->spectrumTimer && [pixels() isEqual:idle];
         });
+        [app togglePeakMeterColors:nil];
+        check(!app->spectrumTimer && ![pixels() isEqual:idle],
+              "the colored grid appears while idle without restarting capture");
         for (NSButton *button in @[ app->shuffleButton, app->muteButton ]) {
             [button performClick:nil];
             waitFor(app, "playback mode turns on", ^bool {

@@ -315,6 +315,10 @@ Playback controls start on the left with artwork beside them. Choose
 **Settings → Appearance → Flip transport controls** to put the buttons on the
 right and artwork at the far left. AppKit remembers this choice between launches.
 
+Choose **Settings → Appearance → Peak meter colors** to switch the status
+spectrum from monochrome to green, yellow, orange and red. The colored grid
+stays faintly visible while playback is stopped and fades behind the readout.
+
 Drag the song title to dock playback at the top or bottom. When playback and
 tabs share an edge, the tabs sit on the outside. Drag a pane outside
 the window to float it. Drag its title bar back to a target to redock it, or
