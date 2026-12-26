@@ -78,10 +78,52 @@ fn text_keeps_cell_clipping_when_glyphs_cross_an_edge() {
 }
 
 #[test]
-fn saved_palette_survives_retired_glass_preference() {
-    let appearance: crate::appearance::Appearance =
-        serde_json::from_str(r#"{"mode":"Gruvbox","glass":false}"#).unwrap();
-    assert_eq!(serde_json::to_value(appearance).unwrap(), serde_json::json!({"mode":"Gruvbox"}));
+fn older_appearance_files_keep_the_palette_and_leave_transport_controls_on_the_left() {
+    use crate::appearance::Appearance;
+    assert!(!Appearance::default().flip_transport_controls);
+    for saved in [r#"{"mode":"Gruvbox"}"#, r#"{"mode":"Gruvbox","glass":false}"#] {
+        let appearance: Appearance = serde_json::from_str(saved).unwrap();
+        assert_eq!(
+            serde_json::to_value(appearance).unwrap(),
+            serde_json::json!({"mode":"Gruvbox","flip_transport_controls":false})
+        );
+    }
+}
+
+#[test]
+fn light_transport_keeps_dark_icons_on_highlighted_buttons() {
+    use crate::appearance::{Appearance, ThemeMode};
+    let ctx = egui::Context::default();
+    ctx.set_zoom_factor(1.5);
+    Appearance {
+        mode: ThemeMode::Light,
+        ..Default::default()
+    }
+    .apply(&ctx);
+    let colors = widgets::palette(&ctx);
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        for icon in [widgets::Icon::Play, widgets::Icon::Shuffle] {
+            widgets::icon_button_size(ui, icon, "Button", true, vec2(40., 24.));
+        }
+    });
+    output.textures_delta.clear();
+    let mut icons = 0;
+    let mut fills = 0;
+    for shape in output.shapes {
+        match shape.shape {
+            egui::Shape::Mesh(mesh) => {
+                assert!(mesh.vertices.iter().all(|v| v.color == colors.text));
+                icons += 1;
+            }
+            egui::Shape::Rect(rect) if rect.fill == colors.line => {
+                assert_eq!(rect.stroke.color, colors.outline);
+                assert!((rect.stroke.width * output.pixels_per_point - 1.0).abs() < 0.001);
+                fills += 1;
+            }
+            _ => {}
+        }
+    }
+    assert_eq!((icons, fills), (2, 2));
 }
 
 #[test]

@@ -94,6 +94,8 @@ default.
   Choose **Light**, **Dark** or **Gruvbox** to override the system palette.
   All palettes use translucent panels, rounded sidebar highlights and
   background blur where available.
+  Playback controls start on the left, with the artwork beside them.
+  Enable **Flip transport controls** to put the controls on the right and the artwork on the far left.
   Preferences are saved in `egui-appearance.json` beside the connection settings.
 - **All tracks** shows every source and a combined playlist list. Click a source
   or its chevron to browse it and expand or collapse its playlists. Each tab
@@ -155,8 +157,10 @@ default.
   this session. Scroll up to pause automatic scrolling. Select messages and
   press Command/Ctrl+C to copy them, or use Command/Ctrl+A to select all.
 - The top row of the player contains Shuffle, Repeat, Mute and Visualizers.
-  The bottom row contains Previous, Play/Pause, Stop and Next. The monitor
-  button toggles a single visualizer or opens the chooser when several are available.
+  The bottom row contains Previous, Play/Pause, Stop and Next. After Stop,
+  Play starts at the top of the current track list. After Pause, it resumes
+  the current track. The monitor button toggles a single visualizer or opens
+  the chooser when several are available.
 - Track details appear beside the artwork, with volume on the right and
   playback position below. Hover over the details to read long titles and credits.
 - The toolbar contains Equalizer and Settings. Equalizer changes apply live.
@@ -192,7 +196,8 @@ is 256 MiB; malformed cached images are fetched again. With an isolated
 profile, cache files stay under it; otherwise macOS uses
 `~/Library/Caches/musikcube-egui/artwork`. `XDG_CACHE_HOME` is also supported.
 
-The segmented spectrum is separate from EQ. It has fast attack and gradual
+The track summary sits above the track list, centered over the spectrum.
+The spectrum is separate from EQ. It has fast attack and gradual
 decay, and its repaint timer stops after playback and the remaining tail end.
 Set `MUSIKCUBE_REDUCED_MOTION=1` to disable UI transitions; macOS's Reduce
 Motion setting is also read at startup.

@@ -13,21 +13,29 @@ pub struct Transport {
 }
 
 impl Transport {
-    pub fn new(rect: Rect, cover_reveal: f32) -> Self {
+    pub fn new(rect: Rect, cover_reveal: f32, flipped: bool) -> Self {
         let left = rect.left() + 12.0;
         let right = rect.right() - 12.0;
         let top = rect.center().y - 25.0;
-        let buttons =
-            Rect::from_min_size(pos2(left, top), vec2((rect.width() / 3.0).min(160.0), 50.0));
-        let artwork =
-            Rect::from_min_size(pos2(buttons.right() + 12.0, top), vec2(50.0 * cover_reveal, 50.0));
+        // Anchor the grid to one edge. Only the space for track details and
+        // seeking changes as the cover appears or disappears.
+        let grid_width = (rect.width() / 3.0).min(160.0);
+        let (grid_left, art_left, info_right) = if flipped {
+            (right - grid_width, left, right - grid_width - 12.0)
+        } else {
+            (left, left + grid_width + 12.0, right)
+        };
+        let buttons = Rect::from_min_size(pos2(grid_left, top), vec2(grid_width, 50.0));
+        let artwork = Rect::from_min_size(pos2(art_left, top), vec2(50.0 * cover_reveal, 50.0));
         let info = artwork.right() + 10.0 * cover_reveal;
-        let volume_width = ((right - info) / 3.0).clamp(100.0, 160.0);
-        let volume =
-            Rect::from_min_size(pos2(right - volume_width, top + 2.0), vec2(volume_width, 24.0));
+        let volume_width = ((info_right - info) / 3.0).clamp(100.0, 160.0);
+        let volume = Rect::from_min_size(
+            pos2(info_right - volume_width, top + 2.0),
+            vec2(volume_width, 24.0),
+        );
         let metadata =
             Rect::from_min_max(pos2(info, top - 2.0), pos2(volume.left() - 8.0, top + 28.0));
-        let seek = Rect::from_min_max(pos2(info, top + 28.0), pos2(right, top + 52.0));
+        let seek = Rect::from_min_max(pos2(info, top + 28.0), pos2(info_right, top + 52.0));
         Self {
             buttons,
             artwork,

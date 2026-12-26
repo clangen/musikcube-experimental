@@ -78,13 +78,19 @@ const GRUVBOX: Palette = Palette {
 };
 
 #[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "mode")]
-pub enum Appearance {
+pub enum ThemeMode {
     #[default]
     System,
     Light,
     Dark,
     Gruvbox,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct Appearance {
+    pub mode: ThemeMode,
+    #[serde(default)]
+    pub flip_transport_controls: bool,
 }
 
 pub fn palette(ctx: &egui::Context) -> &'static Palette {
@@ -118,23 +124,25 @@ impl Appearance {
     pub fn menu(&mut self, ui: &mut egui::Ui) {
         ui.menu_button("Appearance", |ui| {
             for (mode, label) in [
-                (Self::System, "System"),
-                (Self::Light, "Light"),
-                (Self::Dark, "Dark"),
-                (Self::Gruvbox, "Gruvbox"),
+                (ThemeMode::System, "System"),
+                (ThemeMode::Light, "Light"),
+                (ThemeMode::Dark, "Dark"),
+                (ThemeMode::Gruvbox, "Gruvbox"),
             ] {
-                ui.radio_value(self, mode, label);
+                ui.radio_value(&mut self.mode, mode, label);
             }
+            ui.separator();
+            ui.checkbox(&mut self.flip_transport_controls, "Flip transport controls");
         });
     }
 
     pub fn apply(self, ctx: &egui::Context) {
-        ctx.set_theme(match self {
-            Self::System => ThemePreference::System,
-            Self::Light => ThemePreference::Light,
-            Self::Dark | Self::Gruvbox => ThemePreference::Dark,
+        ctx.set_theme(match self.mode {
+            ThemeMode::System => ThemePreference::System,
+            ThemeMode::Light => ThemePreference::Light,
+            ThemeMode::Dark | ThemeMode::Gruvbox => ThemePreference::Dark,
         });
-        let gruvbox = self == Self::Gruvbox;
+        let gruvbox = self.mode == ThemeMode::Gruvbox;
         ctx.data_mut(|data| data.insert_temp(egui::Id::unique("gruvbox"), gruvbox));
         for (theme, colors) in [
             (Theme::Light, &LIGHT),
@@ -160,8 +168,15 @@ impl Appearance {
             visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, colors.line);
             visuals.widgets.hovered.bg_fill = colors.line;
             visuals.widgets.hovered.weak_bg_fill = colors.line;
-            visuals.widgets.active.bg_fill = colors.accent;
-            visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0, colors.base);
+            let active = &mut visuals.widgets.active;
+            if theme == Theme::Light {
+                active.bg_fill = colors.line;
+                active.weak_bg_fill = colors.line;
+                active.fg_stroke = egui::Stroke::new(1.0, colors.text);
+            } else {
+                active.bg_fill = colors.accent;
+                active.fg_stroke = egui::Stroke::new(1.0, colors.base);
+            }
             visuals.window_stroke = egui::Stroke::new(1.0, colors.line);
             visuals.window_corner_radius = 8.into();
             visuals.handle_shape = egui::style::HandleShape::Circle;

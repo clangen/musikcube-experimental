@@ -3,7 +3,43 @@ use crate::geometry::Transport;
 use ::musikcore::{PlaybackCommand as Command, PlaybackTransportState, RepeatMode, StreamState};
 
 impl Browser {
-    pub(super) fn meter(&mut self, ui: &mut Ui) {
+    pub(super) fn track_summary(&self) -> String {
+        let count = self.library.count();
+        let mut label = if matches!(
+            self.library.index_state,
+            ::musikcore::IndexerState::Indexing | ::musikcore::IndexerState::Stopping
+        ) {
+            format!("Indexing · {} tracks", self.library.index_updates)
+        } else if self.library.browse.searching && count == 0 {
+            "Loading…".to_owned()
+        } else if let Some((seconds, bytes)) = self.library.totals() {
+            let mut summary =
+                format!("song count: {count}  ·  running time: {}", model::time(seconds));
+            if bytes > 0 {
+                let mut size = bytes as f64;
+                let mut unit = "B";
+                for next in ["KB", "MB", "GB", "TB", "PB"] {
+                    if size < 1000. {
+                        break;
+                    }
+                    size /= 1000.;
+                    unit = next;
+                }
+                summary.push_str(&format!("  ·  size: {size:.1} {unit}"));
+            }
+            summary
+        } else if count == 1 {
+            "1 track".to_owned()
+        } else {
+            format!("{count} tracks")
+        };
+        if !self.selected.rows.is_empty() {
+            label.push_str(&format!("  ·  {} selected", self.selected.rows.len()));
+        }
+        label
+    }
+
+    pub(super) fn summary_bar(&mut self, ui: &mut Ui) {
         let colors = palette(ui.ctx());
         let now = Instant::now();
         let elapsed = now.duration_since(self.spectrum_at);
@@ -23,6 +59,13 @@ impl Browser {
             self.spectrum_at = now;
         }
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
+        let mut job = egui::text::LayoutJob::simple_singleline(
+            self.track_summary(),
+            FontId::proportional(13.0),
+            colors.text,
+        );
+        job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width());
+        let caption = ui.painter().layout_job(job);
         let bands = self.spectrum.levels.len();
         if bands > 0 {
             const SEGMENTS: usize = 8;
@@ -37,27 +80,30 @@ impl Browser {
             for (band, level) in self.spectrum.levels.iter().enumerate() {
                 let active = (level * SEGMENTS as f32).ceil() as usize;
                 let left = snap(rect.left() + band as f32 * width + (width - segment_width) / 2.0);
+                // Fade the bands under the caption, leaving full color at the ends.
+                let center = left + segment_width / 2.0;
+                let distance = (center - rect.center().x).abs() - caption.size().x / 2.0;
+                let strength = egui::remap_clamp(distance, 4.0..=36.0, 0.22..=1.0);
                 for row in 0..SEGMENTS {
-                    let color = if row == 7 {
-                        colors.red
-                    } else if row >= 5 {
-                        colors.amber
-                    } else {
-                        colors.accent
+                    let color = match row {
+                        7 => colors.red,
+                        5..=6 => colors.amber,
+                        _ => colors.accent,
                     };
                     let min = pos2(left, baseline - segment_height - row as f32 * pitch);
                     ui.painter().rect_filled(
                         Rect::from_min_size(min, vec2(segment_width, segment_height)),
                         0.0,
-                        if row < active {
-                            color
+                        color.gamma_multiply(if row < active {
+                            strength
                         } else {
-                            color.gamma_multiply(0.13)
-                        },
+                            0.13 * strength
+                        }),
                     );
                 }
             }
         }
+        ui.place(rect, egui::Label::new(caption).selectable(false));
         if playing || self.spectrum.levels.iter().any(|v| *v > 0.0) {
             ui.ctx().request_repaint_after(SPECTRUM_INTERVAL);
         }
@@ -87,7 +133,11 @@ impl Browser {
                 0.18
             },
         );
-        let layout = Transport::new(ui.available_rect_before_wrap(), reveal);
+        let layout = Transport::new(
+            ui.available_rect_before_wrap(),
+            reveal,
+            self.appearance.flip_transport_controls,
+        );
         self.transport_buttons(ui, &layout);
         self.volume_slider(ui, layout.volume);
         self.seek_slider(ui, layout.seek);
@@ -193,10 +243,10 @@ impl Browser {
     fn transport_buttons(&mut self, ui: &mut Ui, layout: &Transport) {
         let state = self.library.playback_state;
         let playing = state.transport_state == PlaybackTransportState::Playing;
-        let mut button = |row, column, icon, label: &str, active, primary| {
+        let mut button = |row, column, icon, label: &str, active| {
             let rect = layout.button(row, column);
             ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
-                icon_button_size(ui, icon, label, active, primary, rect.size()).clicked()
+                icon_button_size(ui, icon, label, active, rect.size()).clicked()
             })
             .inner
         };
@@ -210,7 +260,6 @@ impl Browser {
                 "Shuffle off"
             },
             state.shuffled,
-            false,
         ) {
             self.control(Command::ToggleShuffle);
         }
@@ -219,7 +268,7 @@ impl Browser {
             RepeatMode::List => (Icon::Repeat, "Repeat queue"),
             _ => (Icon::Repeat, "Repeat off"),
         };
-        if button(0, 1, repeat_icon, repeat_label, state.repeat != RepeatMode::Off, false) {
+        if button(0, 1, repeat_icon, repeat_label, state.repeat != RepeatMode::Off) {
             self.control(Command::ToggleRepeat);
         }
         let (mute_icon, mute_label) = if state.muted {
@@ -227,14 +276,14 @@ impl Browser {
         } else {
             (Icon::Volume, "Mute")
         };
-        if button(0, 2, mute_icon, mute_label, state.muted, false) {
+        if button(0, 2, mute_icon, mute_label, state.muted) {
             self.control(Command::ToggleMute);
         }
-        if button(0, 3, Icon::Monitor, "Visualizers", self.visualizer_active, false) {
+        if button(0, 3, Icon::Monitor, "Visualizers", self.visualizer_active) {
             let result = self.click_visualizer();
             self.library.action(result);
         }
-        if button(1, 0, Icon::Previous, "Previous track", false, false) {
+        if button(1, 0, Icon::Previous, "Previous track", false) {
             self.control(Command::Previous);
         }
         let (play_icon, play_label) = if playing {
@@ -242,19 +291,21 @@ impl Browser {
         } else {
             (Icon::Play, "Play")
         };
-        if button(1, 1, play_icon, play_label, false, true) {
-            if state.transport_state == PlaybackTransportState::Stopped && self.library.count() > 0
-            {
-                self.pending_play =
-                    Some((self.library.browse.revision, self.selected.focus.unwrap_or(0)));
-            } else {
+        let stopped = state.transport_state == PlaybackTransportState::Stopped;
+        if button(1, 1, play_icon, play_label, !stopped) {
+            if !stopped {
                 self.control(Command::TogglePause);
+            } else if self.library.ready(self.library.profiles().selected)
+                && let Some(&first) = self.library.ids().first()
+            {
+                let result = self.library.play(0, first);
+                self.library.playback_action(result);
             }
         }
-        if button(1, 2, Icon::Stop, "Stop", false, false) {
+        if button(1, 2, Icon::Stop, "Stop", false) {
             self.control(Command::Stop);
         }
-        if button(1, 3, Icon::Next, "Next track", false, false) {
+        if button(1, 3, Icon::Next, "Next track", false) {
             self.control(Command::Next);
         }
     }

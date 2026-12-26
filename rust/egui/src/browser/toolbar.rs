@@ -35,14 +35,8 @@ impl Browser {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(MARGIN);
-                let settings = icon_button_size(
-                    ui,
-                    Icon::Settings,
-                    "Settings",
-                    false,
-                    false,
-                    vec2(TOOL, TOOL),
-                );
+                let settings =
+                    icon_button_size(ui, Icon::Settings, "Settings", false, vec2(TOOL, TOOL));
                 egui::Popup::menu(&settings).show(|ui| {
                     ui.spacing_mut().button_padding.x = MENU_HORIZONTAL_PADDING;
                     ui.set_min_width(182.);
@@ -86,7 +80,6 @@ impl Browser {
                     Icon::Equalizer,
                     "Equalizer",
                     self.eq_enabled,
-                    false,
                     vec2(TOOL, TOOL),
                 )
                 .clicked()

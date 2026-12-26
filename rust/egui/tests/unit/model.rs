@@ -311,30 +311,40 @@ fn transport_separates_controls_metadata_and_sliders_during_cover_reveal() {
     use eframe::egui::{Rect, pos2, vec2};
     for width in [400.0, 640.0, 800.0, 1000.0, 1222.0, 1600.0] {
         let bounds = Rect::from_min_size(pos2(0.0, 10.0), vec2(width, TRANSPORT_HEIGHT));
-        for reveal in [0.0, 0.5, 1.0] {
-            let layout = Transport::new(bounds, reveal);
-            for rect in
-                [layout.buttons, layout.artwork, layout.metadata, layout.volume, layout.seek]
-            {
-                assert!(bounds.contains_rect(rect));
-                assert!(!rect.is_negative());
-            }
-            assert!(layout.buttons.right() < layout.artwork.left());
-            assert!(layout.artwork.right() <= layout.metadata.left());
-            assert!(layout.metadata.right() < layout.volume.left());
-            assert!(layout.metadata.bottom() <= layout.seek.top());
-            assert!(layout.volume.bottom() <= layout.seek.top());
-            assert_eq!(layout.seek.left(), layout.metadata.left());
-            assert_eq!(layout.seek.right(), layout.volume.right());
-            assert!(layout.seek.width() >= 140.0);
-            for column in 0..4 {
-                let upper = layout.button(0, column);
-                let lower = layout.button(1, column);
-                assert_eq!(upper.left(), lower.left());
-                assert_eq!(upper.size(), lower.size());
-                assert!(upper.bottom() < lower.top());
-                if column > 0 {
-                    assert!(layout.button(0, column - 1).right() < upper.left());
+        for flipped in [false, true] {
+            let empty = Transport::new(bounds, 0.0, flipped);
+            for reveal in [0.0, 0.5, 1.0] {
+                let layout = Transport::new(bounds, reveal, flipped);
+                for rect in
+                    [layout.buttons, layout.artwork, layout.metadata, layout.volume, layout.seek]
+                {
+                    assert!(bounds.contains_rect(rect));
+                    assert!(!rect.is_negative());
+                }
+                assert_eq!(layout.buttons, empty.buttons);
+                assert!((empty.seek.width() - layout.seek.width() - 60.0 * reveal).abs() < 0.001);
+                if !flipped {
+                    assert!(layout.buttons.right() < layout.artwork.left());
+                } else {
+                    assert!(layout.volume.right() < layout.buttons.left());
+                    assert!(layout.seek.right() < layout.buttons.left());
+                }
+                assert!(layout.artwork.right() <= layout.metadata.left());
+                assert!(layout.metadata.right() < layout.volume.left());
+                assert!(layout.metadata.bottom() <= layout.seek.top());
+                assert!(layout.volume.bottom() <= layout.seek.top());
+                assert_eq!(layout.seek.left(), layout.metadata.left());
+                assert_eq!(layout.seek.right(), layout.volume.right());
+                assert!(layout.seek.width() >= 140.0);
+                for column in 0..4 {
+                    let upper = layout.button(0, column);
+                    let lower = layout.button(1, column);
+                    assert_eq!(upper.left(), lower.left());
+                    assert_eq!(upper.size(), lower.size());
+                    assert!(upper.bottom() < lower.top());
+                    if column > 0 {
+                        assert!(layout.button(0, column - 1).right() < upper.left());
+                    }
                 }
             }
         }

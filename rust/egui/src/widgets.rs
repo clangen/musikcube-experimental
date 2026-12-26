@@ -82,7 +82,6 @@ pub fn icon_button_size(
     icon: Icon,
     name: &str,
     active: bool,
-    primary: bool,
     size: egui::Vec2,
 ) -> Response {
     let colors = palette(ui.ctx());
@@ -94,69 +93,33 @@ pub fn icon_button_size(
         response.hovered(),
         ui.style().animation_time,
     );
-    let base = if primary {
-        colors.accent
+    let pressed = response.is_pointer_button_down_on();
+    let highlighted = enabled && (active || pressed);
+    let (fill, ink) = if !enabled {
+        (colors.panel, colors.muted.gamma_multiply(0.5))
+    } else if pressed {
+        (colors.line.lerp_to_gamma(colors.text, 0.10), colors.text)
+    } else if active {
+        (colors.line.lerp_to_gamma(colors.text, 0.05 * hover), colors.text)
     } else {
-        colors.tile
+        (colors.tile.lerp_to_gamma(colors.line, hover), colors.text)
     };
-    let target = if primary {
-        colors.accent.lerp_to_gamma(colors.text, 0.2)
+    let border = if highlighted {
+        Stroke::new(ui.ctx().pixels_per_point().recip(), colors.outline)
     } else {
-        colors.line
+        Stroke::NONE
     };
-    let fill = if !enabled {
-        colors.panel
-    } else if response.is_pointer_button_down_on() {
-        if primary {
-            colors.accent.lerp_to_gamma(colors.base, 0.2)
-        } else {
-            colors.line
-        }
-    } else {
-        mix(base, target, hover)
-    };
-    ui.painter().rect_filled(rect, 4, fill);
-    if active {
-        ui.painter().rect_stroke(
-            rect.shrink(0.5),
-            4,
-            Stroke::new(1.0, colors.accent),
-            egui::StrokeKind::Inside,
-        );
-    }
+    ui.painter().rect(rect, 4, fill, border, egui::StrokeKind::Inside);
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect.shrink(2.0),
             3,
-            Stroke::new(
-                1.0,
-                if primary {
-                    colors.base
-                } else {
-                    colors.text
-                },
-            ),
+            Stroke::new(1.0, ink),
             egui::StrokeKind::Inside,
         );
     }
-    glyph(
-        ui.painter(),
-        rect.center(),
-        icon,
-        if !enabled {
-            colors.muted.gamma_multiply(0.5)
-        } else if primary {
-            colors.base
-        } else {
-            colors.text
-        },
-        16.0,
-    );
+    glyph(ui.painter(), rect.center(), icon, ink, 16.0);
     response.on_hover_text(name)
-}
-fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
-    let channel = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t) as u8;
-    Color32::from_rgb(channel(a.r(), b.r()), channel(a.g(), b.g()), channel(a.b(), b.b()))
 }
 
 pub fn clipped_text(

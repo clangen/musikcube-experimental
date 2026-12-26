@@ -76,11 +76,13 @@ fn native_command_zoom_scales_layout_and_resets() {
             assert!((ctx.zoom_factor() - 1.1).abs() < 0.001);
             assert!(enlarged.width() < original.width());
             assert!(enlarged.height() < original.height());
-            let transport = Transport::new(enlarged, 1.0);
-            assert!(transport.buttons.contains_rect(transport.button(1, 3)));
-            assert!(transport.artwork.right() < transport.metadata.left());
-            assert!(transport.metadata.right() < transport.volume.left());
-            assert!(transport.volume.bottom() <= transport.seek.top());
+            for flipped in [false, true] {
+                let transport = Transport::new(enlarged, 1.0, flipped);
+                assert!(transport.buttons.contains_rect(transport.button(1, 3)));
+                assert!(transport.artwork.right() < transport.metadata.left());
+                assert!(transport.metadata.right() < transport.volume.left());
+                assert!(transport.volume.bottom() <= transport.seek.top());
+            }
             shortcut(&ctx, Key::Minus, false, window);
             assert!((ctx.zoom_factor() - 1.0).abs() < 0.001);
         }

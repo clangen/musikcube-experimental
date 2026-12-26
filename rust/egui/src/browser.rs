@@ -101,7 +101,6 @@ pub struct Browser {
     reduced_motion: bool,
     tabs: tabs::TabStrip,
     source_revision: u64,
-    pending_play: Option<(u64, usize)>,
     sidebar_chosen: bool,
     artwork_texture: Option<egui::TextureId>,
     artwork_appeared: Instant,
@@ -204,7 +203,6 @@ impl Browser {
             reduced_motion,
             tabs: Default::default(),
             source_revision: 0,
-            pending_play: None,
             sidebar_chosen: false,
             artwork_texture: None,
             artwork_appeared: Instant::now(),
@@ -229,7 +227,6 @@ impl Browser {
         self.reveal_queue_row = page == Page::Queue;
         self.selected.clear();
         self.scroll_to = Some(0);
-        self.pending_play = None;
         let result = self.library.navigate(page);
         self.library.action(result);
     }
@@ -403,8 +400,10 @@ impl eframe::App for Browser {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let before = self.appearance;
         self.render(ui);
-        if self.appearance != before {
+        if self.appearance.mode != before.mode {
             self.appearance.apply(ui.ctx());
+        }
+        if self.appearance != before {
             self.library.action(self.appearance.save());
             ui.ctx().request_repaint();
         }
@@ -431,7 +430,6 @@ impl Browser {
             self.search_at = None;
             self.scroll_to = None;
             self.reveal_track = None;
-            self.pending_play = None;
         }
         if self.library.browse.source_changed {
             self.library.browse.source_changed = false;
@@ -472,13 +470,6 @@ impl Browser {
         }
         if self.visualizer_active {
             ui.ctx().request_repaint_after(Duration::from_millis(400));
-        }
-        if let Some((revision, row)) = self.pending_play.take()
-            && revision == self.library.browse.revision
-            && row < self.library.count()
-        {
-            let result = self.library.play(row, self.library.ids()[row]);
-            self.library.playback_action(result);
         }
         #[cfg(feature = "ui-tests")]
         self.apply_capture_fixture();
@@ -537,51 +528,6 @@ impl Browser {
             self.capture.tick(ui.ctx());
             return;
         }
-        egui::Panel::bottom("track-summary").exact_size(26.).frame(glass(colors.panel)).show(
-            ui,
-            |ui| {
-                let count = self.library.count();
-                let mut label = if matches!(
-                    self.library.index_state,
-                    ::musikcore::IndexerState::Indexing | ::musikcore::IndexerState::Stopping
-                ) {
-                    format!("Indexing · {} tracks", self.library.index_updates)
-                } else if self.library.browse.searching && count == 0 {
-                    "Loading…".to_owned()
-                } else if let Some((seconds, bytes)) = self.library.totals() {
-                    let mut summary =
-                        format!("song count: {count}  ·  running time: {}", model::time(seconds));
-                    if bytes > 0 {
-                        let mut size = bytes as f64;
-                        let mut unit = "B";
-                        for next in ["KB", "MB", "GB", "TB", "PB"] {
-                            if size < 1000. {
-                                break;
-                            }
-                            size /= 1000.;
-                            unit = next;
-                        }
-                        summary.push_str(&format!("  ·  size: {size:.1} {unit}"));
-                    }
-                    summary
-                } else if count == 1 {
-                    "1 track".to_owned()
-                } else {
-                    format!("{count} tracks")
-                };
-                if !self.selected.rows.is_empty() {
-                    label.push_str(&format!("  ·  {} selected", self.selected.rows.len()));
-                }
-                clipped_text(
-                    ui.painter(),
-                    ui.max_rect().shrink2(vec2(12., 0.)),
-                    &label,
-                    colors.text,
-                    13.,
-                    false,
-                );
-            },
-        );
         let narrow = available.width() < 820.0;
         if !self.sidebar_chosen {
             self.sidebar_width = if narrow {
@@ -622,7 +568,7 @@ impl Browser {
                         self.restore_categories = false;
                     }
                 }
-                self.meter(ui);
+                self.summary_bar(ui);
                 ui.add_space(5.0);
                 self.tracks(ui, loading);
             });

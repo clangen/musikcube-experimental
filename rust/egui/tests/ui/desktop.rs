@@ -65,7 +65,8 @@ impl Driver {
         fn find(shape: &Shape, name: &str) -> Option<(Rect, Color32)> {
             match shape {
                 Shape::Text(text) if text.galley.job.text == name => {
-                    Some((Rect::from_min_size(text.pos, text.galley.size()), text.fallback_color))
+                    // The text origin is the alignment anchor, which can be the center.
+                    Some((text.galley.rect.translate(text.pos.to_vec2()), text.fallback_color))
                 }
                 Shape::Vec(shapes) => shapes.iter().find_map(|shape| find(shape, name)),
                 _ => None,
@@ -73,7 +74,7 @@ impl Driver {
         }
         self.output.shapes.iter().find_map(|shape| find(&shape.shape, name))
     }
-    fn click_icon(&mut self, icon: crate::icons::Icon) -> Result<()> {
+    fn icon_center(&self, icon: crate::icons::Icon) -> Result<Pos2> {
         let name = format!("fluent-{icon:?}");
         let textures = self.ctx.tex_manager();
         let point = self.output.shapes.iter().find_map(|shape| {
@@ -84,7 +85,10 @@ impl Driver {
             }
             None
         });
-        self.click_at(point.ok_or_else(|| format!("Missing {name}"))?, PointerButton::Primary);
+        point.ok_or_else(|| format!("Missing {name}"))
+    }
+    fn click_icon(&mut self, icon: crate::icons::Icon) -> Result<()> {
+        self.click_at(self.icon_center(icon)?, PointerButton::Primary);
         Ok(())
     }
 
@@ -394,6 +398,23 @@ pub fn run(plugins: &Path) -> Result<()> {
     assert!(d.point("All tracks")?.x < genres.x + 80.0);
     println!("ok: three vertical categories beside library navigation");
 
+    // Light every band without requiring audio output from the fixture.
+    d.app.spectrum.levels.fill(1.0);
+    d.app.spectrum_at = Instant::now();
+    d.frame(vec![]);
+    let summary = d.point(&d.app.track_summary())?;
+    let colors = crate::appearance::palette(&d.ctx);
+    for color in [colors.accent, colors.amber, colors.red] {
+        let lit = |tint| {
+            d.output.shapes.iter().any(|shape| {
+                matches!(&shape.shape, Shape::Rect(bar) if bar.fill == tint
+                && (bar.rect.center().y - summary.y).abs() < 13.0)
+            })
+        };
+        assert!(lit(color) && lit(color.gamma_multiply(0.22)));
+    }
+    d.app.spectrum.levels.fill(0.0);
+
     /* header labels use the full control width. the hover background must
     cover those same bounds so the text cannot extend past an inset highlight,
     including when the window narrows or the UI is zoomed. */
@@ -404,6 +425,11 @@ pub fn run(plugins: &Path) -> Result<()> {
         placing the pointer using the control's newly painted bounds. */
         d.frame(vec![]);
         d.frame(vec![]);
+        let summary = d.point(&d.app.track_summary())?;
+        let header = fill_at(&d, d.point("Title")?, crate::appearance::palette(&d.ctx).tile)
+            .ok_or("Missing track header")?;
+        assert!((summary.x - header.center().x).abs() < 2.0, "Summary should center over tracks");
+        assert!((header.top() - summary.y - 18.0).abs() < 2.0, "Summary should sit in the meter");
         for label in ["Title", "Artist", "Album", "Time"] {
             let id = egui::Id::unique(("column", label));
             let point = d.point(label)?;
@@ -1102,7 +1128,7 @@ fn sidebar_checks(d: &mut Driver) -> Result<()> {
     let rect = fill_at(d, nested, pill).unwrap();
     assert_eq!(rect.left() - all_tracks.left(), 12.);
     assert_eq!(rect.height(), all_tracks.height());
-    let choose_palette = |d: &mut Driver, name: &str| -> Result<()> {
+    let choose_appearance = |d: &mut Driver, name: &str| -> Result<()> {
         d.click_icon(crate::icons::Icon::Settings)?;
         d.until("appearance menu", |d| d.text("Appearance").is_some())?;
         d.click("Appearance")?;
@@ -1111,11 +1137,19 @@ fn sidebar_checks(d: &mut Driver) -> Result<()> {
         d.click(name)?;
         d.until("closed settings menu", |d| d.text("Appearance").is_none())
     };
-    choose_palette(d, "Gruvbox")?;
+    assert!(d.icon_center(crate::icons::Icon::Next)?.x < d.point("vol:")?.x);
+    choose_appearance(d, "Flip transport controls")?;
+    assert!(d.icon_center(crate::icons::Icon::Previous)?.x > d.point("vol:")?.x);
+    assert!(crate::appearance::Appearance::load()?.flip_transport_controls);
+    choose_appearance(d, "Gruvbox")?;
     let gruvbox_pill = crate::appearance::palette(&d.ctx).accent.gamma_multiply(0.3);
     assert_eq!(fill_at(d, nested, gruvbox_pill), Some(rect));
-    assert!(crate::appearance::Appearance::load()? == crate::appearance::Appearance::Gruvbox);
-    choose_palette(d, "System")?;
+    let saved = crate::appearance::Appearance::load()?;
+    assert!(saved.mode == crate::appearance::ThemeMode::Gruvbox && saved.flip_transport_controls);
+    choose_appearance(d, "Flip transport controls")?;
+    assert!(!crate::appearance::Appearance::load()?.flip_transport_controls);
+    assert!(d.icon_center(crate::icons::Icon::Next)?.x < d.point("vol:")?.x);
+    choose_appearance(d, "System")?;
     let bottom = copies(d, "Renamed mix")[1] + egui::vec2(10., 5.);
     d.click_at(bottom, PointerButton::Primary);
     assert!(!d.app.library.browse.nested_playlist);
@@ -1268,7 +1302,23 @@ fn hidden_playback_checks(d: &mut Driver) -> Result<()> {
     Ok(())
 }
 
-/* exercise the new actions through painted controls and native SDK requests. */
+// The last row is still selected after Stop. The transport should start at the top.
+fn stopped_transport_checks(d: &mut Driver) -> Result<()> {
+    use crate::icons::Icon;
+    use ::musikcore::PlaybackTransportState::{Playing, Stopped};
+    let first = d.app.library.ids()[0];
+    assert!(d.app.selected.focus.is_some_and(|row| row > 0));
+    let colors = crate::appearance::palette(&d.ctx);
+    d.frame(vec![Event::PointerGone]);
+    assert!(fill_at(d, d.icon_center(Icon::Play)?, colors.line).is_none());
+    d.click_icon(Icon::Play)?;
+    d.until("Play after Stop starts the first displayed track", |d| {
+        d.app.library.playback_state.transport_state == Playing && d.app.library.playing.id == first
+    })?;
+    d.click_icon(Icon::Stop)?;
+    d.until("stop first track", |d| d.app.library.playback_state.transport_state == Stopped)
+}
+
 fn library_action_checks(d: &mut Driver) -> Result<()> {
     let command = Modifiers {
         command: true,
@@ -1504,6 +1554,7 @@ fn library_action_checks(d: &mut Driver) -> Result<()> {
     d.until("stop category playback", |d| {
         d.app.library.playback_state.transport_state == ::musikcore::PlaybackTransportState::Stopped
     })?;
+    stopped_transport_checks(d)?;
     d.click("All artists")?;
     d.until("restore category drag", |d| {
         !d.app.library.browse.searching && !d.app.library.categories_loading()
