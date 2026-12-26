@@ -12,9 +12,8 @@ enum class CategoryField { Genre, Artist, Album };
 
 class CategoryBrowser {
 public:
-    // Keep only the selection and filter context needed to reconstruct a
-    // scrolled result. Page caches and in-flight requests belong to the
-    // current library and are always discarded on a tab switch.
+    /* a tab remembers its filters, selection and scroll position.
+    page caches and outstanding reads belong to the active library. */
     struct FieldView {
         std::map<size_t, musik::core::api::CategoryEntry> selectedRows;
         std::optional<musik::core::api::CategoryEntry> pinned;
@@ -61,12 +60,21 @@ public:
     bool updatingCategories = false;
 
 private:
+    struct FieldRefresh;
+
+    struct VisiblePages {
+        size_t offset;
+        size_t limit;
+    };
+
     struct PendingReveal {
         size_t index;
         int top;
     };
 
     struct PageState : FieldView {
+        std::optional<musik::core::api::CategoryEntry> FindSelection(int64_t key) const;
+
         std::map<size_t, musik::core::api::CategoryEntry> entries;
         std::set<size_t> pending;
         std::set<size_t> failed;
@@ -81,6 +89,29 @@ private:
     };
 
     static constexpr size_t PageSize = 100;
+    static std::string_view FieldKey(CategoryField field);
+    static const wchar_t* HeadingKey(CategoryField field);
+    static VisiblePages PagesInView(CListViewCtrl list, bool pinned);
+
+    PageState& State(CategoryField field) { return this->states[static_cast<size_t>(field)]; }
+    const PageState& State(CategoryField field) const { return this->states[static_cast<size_t>(field)]; }
+    CListViewCtrl& List(CategoryField field);
+    CStatic& Heading(CategoryField field);
+    void ResetSelection(CategoryField field);
+
+    std::optional<CategoryField> ClearInvalidSelections(std::string_view filter, bool sameScope, bool selectionUpdate);
+    void RequestRefresh(FieldRefresh&& request);
+    void ApplyRefresh(FieldRefresh& request, musik::core::api::CategoryPage page);
+    void RestoreSelection(FieldRefresh& request, std::optional<size_t> anchorIndex);
+    void UpdateHeading(CategoryField field);
+
+    void LoadPage(CategoryField field, size_t offset);
+    void RevealCategory(CategoryField field, size_t version);
+    void TryReveal(CategoryField field);
+    void ValidateSelectionPages(CategoryField field);
+    void PageFailed(CategoryField field, size_t offset, mc_result error);
+    void InitialPageFailed(mc_result error);
+
     std::array<PageState, 3> states;
     musik::core::api::Context* context = nullptr;
     const musik::core::api::Library* library = nullptr;
@@ -91,16 +122,4 @@ private:
     unsigned initialRetryCount = 0;
     bool initialRetryPending = false;
     bool restoringView = false;
-
-    PageState& State(CategoryField field) { return states[static_cast<size_t>(field)]; }
-    const PageState& State(CategoryField field) const { return states[static_cast<size_t>(field)]; }
-    CListViewCtrl& List(CategoryField field);
-    CStatic& Heading(CategoryField field);
-    void LoadPage(CategoryField field, size_t offset);
-    void RevealCategory(CategoryField field, size_t version);
-    void TryReveal(CategoryField field);
-    void ValidateSelectionPages(CategoryField field);
-    void ResetSelection(CategoryField field);
-    void PageFailed(CategoryField field, size_t offset, mc_result error);
-    void InitialPageFailed(mc_result error);
 };

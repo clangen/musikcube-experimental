@@ -78,6 +78,9 @@ add_executable(musikcube-wtl WIN32
     app/layout/resize.cpp
     app/library/category-browser.cpp
     app/library/category-events.cpp
+    app/library/category-filter.cpp
+    app/library/category-pages.cpp
+    app/library/category-refresh.cpp
     app/library/collection.cpp
     app/library/connections.cpp
     app/library/library-tabs.cpp
