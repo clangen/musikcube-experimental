@@ -263,7 +263,7 @@ private:
         const auto side = this->tree.Bounds(Pane::Speed);
         const auto main = this->tree.Bounds(Pane::Presets);
         layout.Place(this->caption, Scale(side.left), Scale(side.top), Scale(side.right) - Scale(side.left), Scale(32),
-            !this->floating.window);
+            this->floating.window ? wtl::Visibility::Gone : wtl::Visibility::Visible);
         layout.Place(this->speed, Scale(side.left), Scale(side.top + 32), Scale(side.right) - Scale(side.left),
             Scale(side.bottom) - Scale(side.top + 32));
         layout.Place(this->presets, Scale(main.left), Scale(main.top), Scale(main.right) - Scale(main.left),

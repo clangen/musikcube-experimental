@@ -29,6 +29,16 @@ CStatic& CategoryBrowser::Heading(CategoryField field) {
     return field == CategoryField::Genre ? genreHeading : field == CategoryField::Artist ? artistHeading : albumHeading;
 }
 
+int CategoryBrowser::RowCount(CategoryField field) const {
+    const auto& state = State(field);
+    if (!state.initialized) {
+        return 0;
+    }
+
+    /* reserve rows for the all entry and any selection outside the filter. */
+    return static_cast<int>(std::min<size_t>(state.total, INT_MAX - 2)) + 1 + state.pinned.has_value();
+}
+
 const api::CategoryEntry* CategoryBrowser::Entry(CategoryField field, int row) const {
     if (row <= 0) {
         return nullptr;
@@ -525,11 +535,11 @@ void CategoryBrowser::Refresh(api::Context& contextValue, const api::Library& se
 
                     auto& list = List(field);
                     updatingCategories = true;
-                    size_t rows = std::min<size_t>(page.total, INT_MAX - 2) + 1 + !!current.pinned;
-                    list.SetItemCountEx(static_cast<int>(rows), LVSICF_NOSCROLL);
+                    const int rows = RowCount(field);
+                    list.SetItemCountEx(rows, LVSICF_NOSCROLL);
                     int selection = -1;
 
-                    if (selected && page.anchorIndex && *page.anchorIndex < rows - 1) {
+                    if (selected && page.anchorIndex && *page.anchorIndex < static_cast<size_t>(rows - 1)) {
                         selection = static_cast<int>(*page.anchorIndex + 1);
                     }
                     else if (current.pinned) {

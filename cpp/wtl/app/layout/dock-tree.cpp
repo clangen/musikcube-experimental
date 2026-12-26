@@ -28,9 +28,9 @@ bool DockTree::Restore(const std::wstring& saved, bool& playbackTop) {
     return true;
 }
 
-void DockTree::Reset(bool sourcesRight, const std::array<int, 3>& order, SIZE stockExtents) {
+void DockTree::Reset(bool sourcesRight, const std::array<int, 3>& order) {
     constexpr int categoryShare = RatioScale / 3;
-    constexpr int browserShare = RatioScale / 5;
+    constexpr int browserShare = 22 * RatioScale / 100;
     constexpr int sidebarShare = 17 * RatioScale / 100;
 
     const DockItem categories[] { DockItem::Genres, DockItem::Artists, DockItem::Albums };
@@ -38,15 +38,9 @@ void DockTree::Reset(bool sourcesRight, const std::array<int, 3>& order, SIZE st
         Split(true, EqualShare, Leaf(categories[order[1]]), Leaf(categories[order[2]])));
     auto content = Split(false, browserShare, std::move(categoryRow), Leaf(DockItem::Tracks));
 
-    if (stockExtents.cy > 0) {
-        content->dropSize = DropSize { stockExtents.cy, true };
-    }
 
-    root = sourcesRight ? Split(true, RatioScale - sidebarShare, std::move(content), Leaf(DockItem::Sources))
-                        : Split(true, sidebarShare, Leaf(DockItem::Sources), std::move(content));
-    if (stockExtents.cx > 0) {
-        root->dropSize = DropSize { stockExtents.cx, !sourcesRight };
-    }
+    this->root = sourcesRight ? Split(true, RatioScale - sidebarShare, std::move(content), Leaf(DockItem::Sources))
+                              : Split(true, sidebarShare, Leaf(DockItem::Sources), std::move(content));
 }
 
 void DockTree::Arrange(RECT bounds, bool showGenres, bool browseVisible) {
@@ -55,5 +49,7 @@ void DockTree::Arrange(RECT bounds, bool showGenres, bool browseVisible) {
     hidden.set(static_cast<size_t>(DockItem::Artists), !browseVisible);
     hidden.set(static_cast<size_t>(DockItem::Albums), !browseVisible);
 
-    PaneTree::Arrange(bounds, hidden);
+    /* these are soft minimums. when the frame is too small the tree
+    divides the available space without pushing panes offscreen. */
+    PaneTree::Arrange(bounds, hidden, { 156, 50 });
 }

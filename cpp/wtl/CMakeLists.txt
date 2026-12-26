@@ -70,7 +70,6 @@ add_executable(musikcube-wtl WIN32
     app/dialogs/smart-rule-rows.cpp
     app/dialogs/smart-rule-input.cpp
     app/dialogs/smart-rule-paint.cpp
-    app/layout/dock-controller.cpp
     app/layout/dock-tree.cpp
     app/layout/docking.cpp
     app/layout/frame-layout.cpp
@@ -84,6 +83,7 @@ add_executable(musikcube-wtl WIN32
     app/library/library-tabs.cpp
     app/library/drag-drop.cpp
     app/library/list-events.cpp
+    app/library/list-models.cpp
     app/library/result-summary.cpp
     app/library/results.cpp
     app/library/summary-bar.cpp
@@ -118,6 +118,11 @@ if(MUSIKCUBE_WTL_TESTS)
     target_include_directories(musikcube-wtl-dock-test PRIVATE .)
     target_link_libraries(musikcube-wtl-dock-test PRIVATE wtl-shared)
     add_test(NAME wtl-dock-tree COMMAND musikcube-wtl-dock-test)
+
+    add_executable(musikcube-wtl-transport-test tests/app/transport-layout.cpp shared/controls.manifest)
+    target_include_directories(musikcube-wtl-transport-test PRIVATE . resources "${MUSIKCORE_SDK}/include")
+    target_link_libraries(musikcube-wtl-transport-test PRIVATE wtl-shared "${MUSIKCORE_SDK}/lib/musikcore.lib")
+    add_test(NAME wtl-transport-layout COMMAND musikcube-wtl-transport-test)
 
     # Use the app's Windows compatibility manifest for layered child windows.
     add_executable(musikcube-wtl-placeholders-test tests/app/track-placeholders.cpp)

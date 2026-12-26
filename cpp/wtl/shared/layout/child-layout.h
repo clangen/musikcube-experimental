@@ -6,20 +6,26 @@
 #include <vector>
 
 namespace wtl {
-    // One instance represents a single layout pass for siblings of the same parent.
-    // Queue their final positions with Place(), then call Apply() once. A child can
-    // run its own layout from WM_SIZE while the outer batch is being applied.
+    /* invisible controls keep their assigned size. gone controls occupy no space. */
+    enum class Visibility { Visible, Invisible, Gone };
+
+    /* queue sibling positions with `Place()` and call `Apply()` once.
+    a child can lay out its own controls from WM_SIZE during the batch. */
     class ChildLayout {
     public:
         explicit ChildLayout(HWND parent)
         : parent(parent) {}
 
-        HWND Parent() const { return parent; }
+        HWND Parent() const { return this->parent; }
 
-        // Omitting visibility or the insertion point preserves that attribute.
-        // An explicit HWND_TOP is meaningful even though its value is zero.
-        void Place(HWND child, int x, int y, int width, int height, std::optional<bool> visibility = {},
+        /* omit visibility or the insertion point to preserve that attribute.
+        an explicit HWND_TOP is meaningful even though its value is zero. */
+        void Place(HWND child, int x, int y, int width, int height, std::optional<Visibility> visibility = {},
             std::optional<HWND> after = {});
+
+        /* hide a child omitted from this layout without resizing its native
+        window. a list can then reuse its columns when it returns. */
+        void Hide(HWND child);
 
         // An attached Frame supplies a single preview for the entire drag.
         bool Resizing() const;

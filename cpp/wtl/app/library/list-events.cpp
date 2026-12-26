@@ -1,16 +1,9 @@
 #include "app/main-window.h"
-#include "track-placeholders.h"
 #include "shared/layout/display-scale.h"
-#include "shared/drawing/icon-cache.h"
-#include <uxtheme.h>
-#include <vsstyle.h>
-#include <vssym32.h>
 
-namespace {
-    void InsetCell(RECT& cell, const wtl::DisplayScale& scale) {
-        cell.left += scale.Pixels(FrameLayout::ListTextInset);
-        cell.right -= scale.Pixels(3);
-    }
+void MainWindow::InsetCell(RECT& cell, const wtl::DisplayScale& scale) {
+    cell.left += scale.Pixels(FrameLayout::ListTextInset);
+    cell.right -= scale.Pixels(3);
 }
 
 void MainWindow::CreateLibraryControls() {
@@ -130,215 +123,6 @@ bool MainWindow::IsUnavailable(int row, const std::optional<api::Track>& track) 
     }
 }
 
-LRESULT MainWindow::OnStripe(int, LPNMHDR hdr, BOOL&) {
-    auto* draw = reinterpret_cast<NMLVCUSTOMDRAW*>(hdr);
-
-    if (draw->nmcd.dwDrawStage == CDDS_PREPAINT) {
-        return wtl::ListView::BeginRowPaint(draw->nmcd.rc);
-    }
-
-    const wtl::ListView::DropMarker marker { hdr->idFrom == Tracks ? dropTrackRow : -1, dropAfter, Scale(2) };
-    if (draw->nmcd.dwDrawStage == CDDS_POSTPAINT) {
-        if (hdr->idFrom == Tracks) {
-            trackList.list.PaintGutter(
-                draw->nmcd.hdc,
-                [this](int row, bool selected) {
-                    return TrackList::RowColor(
-                        row, IsActiveTrack(row), selected, IsUnavailable(row, trackList.DisplayRow(row)));
-                },
-                marker);
-        }
-        else {
-            wtl::ListView::PaintEmptyArea(hdr->hwndFrom, draw->nmcd.hdc);
-        }
-
-        return CDRF_DODEFAULT;
-    }
-
-    if (draw->nmcd.dwDrawStage == CDDS_ITEMPREPAINT) {
-        CListViewCtrl list(hdr->hwndFrom);
-        int row = (int) draw->nmcd.dwItemSpec;
-        RECT line {}, client {};
-
-        if (!list.GetItemRect(row, &line, LVIR_BOUNDS)) {
-            return CDRF_DODEFAULT;
-        }
-
-        list.GetClientRect(&client);
-        line.left = 0;
-        line.right = client.right;
-        bool selected = (list.GetItemState(row, LVIS_SELECTED) & LVIS_SELECTED) != 0;
-        bool playing = false;
-        bool unavailable = false;
-        std::optional<api::Track> track;
-
-        if (hdr->idFrom == Tracks) {
-            playing = IsActiveTrack(row);
-            if (trackList.window) {
-                track = trackList.DisplayRow(row);
-                if (!track) {
-                    RequestVisible();
-                }
-                unavailable = IsUnavailable(row, track);
-                if (unavailable) {
-                    track.reset();
-                }
-            }
-        }
-        else if (row > 0) {
-            auto& name = hdr->idFrom == Artists ? transport.playingArtist
-                : hdr->idFrom == Albums         ? transport.playingAlbum
-                                                : transport.playingGenre;
-            auto field = hdr->idFrom == Artists ? CategoryField::Artist
-                : hdr->idFrom == Albums         ? CategoryField::Album
-                                                : CategoryField::Genre;
-            const auto* value = categories.Entry(field, row);
-            playing = transport.hasActiveTrack && value && !name.empty() && value->value == name;
-        }
-
-        HDC dc = draw->nmcd.hdc;
-        const auto& palette = wtl::Theme::Current();
-        const auto bg = TrackList::RowColor(hdr->idFrom == Tracks ? row : 0, playing, selected, unavailable);
-        SetDCBrushColor(dc, bg);
-        FillRect(dc, &line, (HBRUSH) GetStockObject(DC_BRUSH));
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, playing ? palette.activeRowText : selected ? palette.selectionText : palette.foreground);
-        const bool bold = playing || (hdr->idFrom != Tracks && row == 0);
-        auto savedFont = SelectObject(dc, FontFor(list, bold));
-        const auto scale = wtl::DisplayScale::For(list, frameLayout.zoomPercent);
-        auto header = list.GetHeader();
-        std::optional<TrackPlaceholders> placeholders;
-        if (hdr->idFrom == Tracks && !track) {
-            placeholders.emplace(row, scale);
-        }
-
-        for (int column = 0; column < header.GetItemCount(); ++column) {
-            RECT cell {};
-            header.GetItemRect(column, &cell);
-            ::MapWindowPoints(header, list, (POINT*) &cell, 2);
-            cell.top = line.top;
-            cell.bottom = line.bottom;
-            InsetCell(cell, scale);
-
-            // Keep the library label visible while metadata is loading or offline.
-            if (placeholders && column != TrackSortRows::LibraryColumn) {
-                placeholders->Add(column, cell);
-                continue;
-            }
-
-            if (track && column == RatingColumn) {
-                const auto rating = track->Rating().value_or(0);
-                const int width = this->RatingSlotPixels(cell.right - cell.left);
-
-                for (int star = 0; star < 5 && width > 0; ++star) {
-                    RECT slot { cell.left, cell.top, cell.left + width, cell.bottom };
-                    DrawTextW(dc, star < rating ? L"\u2605" : L"\u00b7", 1, &slot,
-                        DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
-                    cell.left += width;
-                }
-
-                continue;
-            }
-
-            wchar_t label[1024] {};
-
-            if (hdr->idFrom == Tracks) {
-                const auto text = trackList.CellText(row, column, track);
-                wcsncpy_s(label, text.c_str(), _TRUNCATE);
-            }
-            else {
-                NMLVDISPINFOW info {};
-                info.hdr = *hdr;
-                info.item.mask = LVIF_TEXT;
-                info.item.iItem = row;
-                info.item.iSubItem = column;
-                info.item.pszText = label;
-                info.item.cchTextMax = static_cast<int>(std::size(label));
-                BOOL handled = FALSE;
-                OnCategoryDisplayInfo(0, &info.hdr, handled);
-            }
-
-            const auto align = hdr->idFrom == Tracks && column == TrackSortRows::TimeColumn ? DT_RIGHT : DT_LEFT;
-            DrawTextW(dc, label, -1, &cell, align | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
-        }
-
-        if (placeholders) {
-            placeholders->Draw(dc);
-        }
-
-        wtl::ListView::FinishRow(list, dc, line, row, selected, marker);
-        SelectObject(dc, savedFont);
-
-        return CDRF_SKIPDEFAULT;
-    }
-
-    return CDRF_DODEFAULT;
-}
-
-LRESULT MainWindow::OnCategoryDisplayInfo(int, LPNMHDR header, BOOL&) {
-    auto* info = reinterpret_cast<NMLVDISPINFOW*>(header);
-
-    if (!(info->item.mask & LVIF_TEXT) || info->item.iItem < 0) {
-        return 0;
-    }
-
-    auto field = header->idFrom == Genres ? CategoryField::Genre
-        : header->idFrom == Artists       ? CategoryField::Artist
-                                          : CategoryField::Album;
-    std::wstring label;
-
-    if (info->item.iItem == 0) {
-        label = Localize(header->idFrom == Genres ? L"all_genres"
-                : header->idFrom == Artists       ? L"all_artists"
-                                                  : L"all_albums");
-    }
-    else if (const auto* entry = categories.Entry(field, info->item.iItem)) {
-        label = wtl::Wide(entry->value);
-
-        if (label.find_first_not_of(L" \t\n\r\f\v") == std::wstring::npos) {
-            label = Localize(L"unknown");
-        }
-    }
-    else {
-        label = L"...";
-        RequestCategoryPages();
-    }
-
-    wcsncpy_s(info->item.pszText, info->item.cchTextMax, label.c_str(), _TRUNCATE);
-    return 0;
-}
-
-LRESULT MainWindow::OnDisplayInfo(int, LPNMHDR header, BOOL&) {
-    auto* info = reinterpret_cast<NMLVDISPINFOW*>(header);
-
-    if (!(info->item.mask & LVIF_TEXT) || !trackList.window) {
-        return 0;
-    }
-
-    const auto track = trackList.DisplayRow(info->item.iItem);
-    // Keep the unavailable status readable by assistive technology.
-    const auto text = info->item.iSubItem == 1 && IsUnavailable(info->item.iItem, track)
-        ? Localize(L"track_unavailable")
-        : trackList.CellText(info->item.iItem, info->item.iSubItem, track);
-    wcsncpy_s(info->item.pszText, info->item.cchTextMax, text.c_str(), _TRUNCATE);
-
-    if (!track) {
-        RequestVisible();
-    }
-
-    return 0;
-}
-
-LRESULT MainWindow::OnCacheHint(int, LPNMHDR, BOOL&) {
-    RequestVisible();
-    return 0;
-}
-
-LRESULT MainWindow::OnCategoryCacheHint(int, LPNMHDR, BOOL&) {
-    RequestCategoryPages();
-    return 0;
-}
-
 void MainWindow::RequestCategoryPages() {
     if (!categoryPagesQueued) {
         categoryPagesQueued = PostMessage(LoadCategoryPages) != FALSE;
@@ -375,7 +159,7 @@ int MainWindow::RatingSlotPixels(int available) const {
 LRESULT MainWindow::OnTrackClick(int, LPNMHDR header, BOOL&) {
     const auto& click = *reinterpret_cast<NMITEMACTIVATE*>(header);
 
-    if (click.iItem < 0 || click.iSubItem != RatingColumn || !trackList.window) {
+    if (click.iItem < 0 || click.iSubItem != TrackSortRows::RatingColumn || !trackList.window) {
         return 0;
     }
 
@@ -388,7 +172,7 @@ LRESULT MainWindow::OnTrackClick(int, LPNMHDR header, BOOL&) {
     auto columnHeader = trackList.control.GetHeader();
     RECT cell {};
 
-    if (!columnHeader.GetItemRect(RatingColumn, &cell)) {
+    if (!columnHeader.GetItemRect(TrackSortRows::RatingColumn, &cell)) {
         return 0;
     }
 
@@ -433,7 +217,7 @@ LRESULT MainWindow::OnTrackClick(int, LPNMHDR header, BOOL&) {
 }
 
 LRESULT MainWindow::OnActivate(int, LPNMHDR header, BOOL&) {
-    if (reinterpret_cast<NMITEMACTIVATE*>(header)->iSubItem == RatingColumn) {
+    if (reinterpret_cast<NMITEMACTIVATE*>(header)->iSubItem == TrackSortRows::RatingColumn) {
         return 0;
     }
 

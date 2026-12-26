@@ -12,7 +12,7 @@ void TrackSortRows::Append(const musik::core::api::TrackPage& page, int column, 
             case 0:
                 row.number = track.TrackNumber().value_or(-1);
                 break;
-            case 1:
+            case TitleColumn:
                 row.text = wtl::Wide(track.Title());
                 break;
             case 2:
@@ -29,7 +29,7 @@ void TrackSortRows::Append(const musik::core::api::TrackPage& page, int column, 
                     row.duration = *time;
                 }
                 break;
-            case 6:
+            case RatingColumn:
                 row.number = track.Rating().value_or(-1);
                 break;
             case LibraryColumn:
@@ -43,7 +43,7 @@ void TrackSortRows::Append(const musik::core::api::TrackPage& page, int column, 
 
 void TrackSortRows::Sort(int column, bool descending) {
     std::stable_sort(rows.begin(), rows.end(), [=](const Row& a, const Row& b) {
-        if ((column >= 1 && column <= 4) || column == LibraryColumn) {
+        if ((column >= TitleColumn && column <= 4) || column == LibraryColumn) {
             int comparison = StrCmpLogicalW(a.text.c_str(), b.text.c_str());
 
             return descending ? comparison > 0 : comparison < 0;

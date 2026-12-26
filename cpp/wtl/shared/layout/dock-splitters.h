@@ -21,19 +21,30 @@ namespace wtl {
             }
         }
 
-        bool Create(HWND parent, const wchar_t* name, std::function<void()> arrange) {
+        /* mouse drags can arrange many times. persist the result only
+        on release or after a single keyboard adjustment. */
+        bool Create(
+            HWND parent, const wchar_t* name, std::function<void()> arrange, std::function<void()> commit = {}) {
             if (!arrange) {
                 return false;
             }
 
-            auto drag = [this, parent, arrange](POINT point) {
-                this->docking.BeginResize(parent, point, this->tree, arrange);
+            auto drag = [this, parent, arrange, commit](POINT point) {
+                this->docking.BeginResize(parent, point, this->tree, arrange, commit, this->zoomPercent);
             };
             for (auto& divider : this->dividers) {
-                auto step = [this, parent, arrange, &divider](int pixels) {
-                    const int delta = DisplayScale::For(parent).Logical(pixels);
+                auto step = [this, arrange, commit, &divider](int delta) {
+                    /* a keyboard step would persist the pending drag before
+                    the user can cancel it with escape. */
+                    if (this->docking.Resizing()) {
+                        return;
+                    }
+
                     if (this->tree.ResizeAt(divider.center, { delta, delta })) {
                         arrange();
+                        if (commit) {
+                            commit();
+                        }
                     }
                 };
                 if (!divider.grip.CreateGrip(parent, name, drag, step)) {
@@ -45,8 +56,9 @@ namespace wtl {
 
         /* call after arranging the tree. the same grip can divide
         columns on one pass and rows on the next. */
-        void Arrange(ChildLayout& batch) {
-            const auto scale = DisplayScale::For(batch.Parent());
+        void Arrange(ChildLayout& batch, int zoomPercent = 100) {
+            this->zoomPercent = zoomPercent;
+            const auto scale = DisplayScale::For(batch.Parent(), zoomPercent);
             size_t index = 0;
             this->tree.ForEachSplitter([&](RECT gap, ResizeAxis axis) {
                 auto& divider = this->dividers[index++];
@@ -56,14 +68,16 @@ namespace wtl {
 
                 const int x = scale.Pixels(gap.left);
                 const int y = scale.Pixels(gap.top);
-                batch.Place(
-                    divider.grip.Window(), x, y, scale.Pixels(gap.right) - x, scale.Pixels(gap.bottom) - y, true);
+                batch.Place(divider.grip.Window(), x, y, scale.Pixels(gap.right) - x, scale.Pixels(gap.bottom) - y,
+                    Visibility::Visible);
             });
 
-            while (index < this->dividers.size()) {
-                batch.Place(this->dividers[index++].grip.Window(), 0, 0, 0, 0, false);
-            }
+            HideFrom(batch, index);
         }
+
+        /* a temporary empty view can cover the library without
+        disturbing the user's saved split positions. */
+        void Hide(ChildLayout& batch) { HideFrom(batch, 0); }
 
     private:
         struct Divider {
@@ -71,8 +85,15 @@ namespace wtl {
             POINT center {};
         };
 
+        void HideFrom(ChildLayout& batch, size_t index) {
+            while (index < this->dividers.size()) {
+                batch.Place(this->dividers[index++].grip.Window(), 0, 0, 0, 0, Visibility::Gone);
+            }
+        }
+
         Tree& tree;
         Docking& docking;
+        int zoomPercent = 100;
         std::array<Divider, Tree::MaxSplitters> dividers;
     };
 }

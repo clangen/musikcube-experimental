@@ -136,15 +136,16 @@ namespace wtl {
     void Splitter::Paint(HDC output) {
         RECT bounds {};
         GetClientRect(this->window, &bounds);
+        const auto& colors = Theme::Current();
+        if (this->style == Style::Plain) {
+            /* a single fill needs no intermediate paint buffer. */
+            const bool focused =
+                GetFocus() == this->window && !(SendMessageW(this->window, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS);
+            FillPanel(this->window, output, bounds, focused ? colors.accent : colors.background);
+            return;
+        }
+
         PaintPanel(this->window, output, bounds, [&](HDC dc) {
-            const auto& colors = Theme::Current();
-            if (this->style == Style::Plain) {
-                /* keep the divider visible to someone tabbing between panes. */
-                const bool focused =
-                    GetFocus() == this->window && !(SendMessageW(this->window, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS);
-                FillPanel(this->window, dc, bounds, focused ? colors.accent : colors.background);
-                return;
-            }
             FillPanel(this->window, dc, bounds, colors.background);
 
             const auto scale = DisplayScale::For(this->window);
@@ -171,13 +172,12 @@ namespace wtl {
                     return 0;
                 }
                 if (w == (columns ? VK_LEFT : VK_UP) || w == (columns ? VK_RIGHT : VK_DOWN)) {
-                    const int step = DisplayScale::For(window).Pixels(8);
-                    const int delta = (w == VK_LEFT || w == VK_UP) ? -step : step;
+                    const int delta = (w == VK_LEFT || w == VK_UP) ? -8 : 8;
                     if (self.step) {
                         self.step(delta);
                     }
                     else {
-                        self.Move(self.current + delta);
+                        self.Move(self.current + DisplayScale::For(window).Pixels(delta));
                     }
                     return 0;
                 }

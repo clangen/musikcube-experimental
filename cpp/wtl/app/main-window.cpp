@@ -39,6 +39,18 @@ LRESULT MainWindow::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
     wtl::Frame::Opaque(reconnect);
     wtl::Frame::Opaque(navigation.search);
     CreatePlayerControls();
+    this->splitters.SetStyle(wtl::Splitter::Style::Plain);
+    if (!this->splitters.Create(
+            m_hWnd, nullptr,
+            [this] {
+                ArrangeChildren();
+            },
+            [this] {
+                SaveDocking();
+            }))
+    {
+        return -1;
+    }
     cover.revealChanged = [this] {
         Relayout();
     };
@@ -71,7 +83,7 @@ LRESULT MainWindow::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 
         LoadCollection();
 
-        if (frameLayout.flexible && frameLayout.tree.Contains(DockItem::Equalizer)) {
+        if (frameLayout.tree.Contains(DockItem::Equalizer)) {
             equalizer = CreateDockedEqualizer(*session.musikcore, m_hWnd);
 
             wtl::Frame::Opaque(equalizer);
@@ -216,12 +228,6 @@ LRESULT MainWindow::OnTimer(UINT, WPARAM id, LPARAM, BOOL&) {
             categories.RetryPages();
             break;
 
-        case DividerTimer:
-            KillTimer(DividerTimer);
-            dock.dividerTimerPending = false;
-            ApplyDividerExtent();
-            break;
-
         case PlaybackPanel::ClockTimer:
             UpdatePlaybackClock();
             break;
@@ -282,6 +288,14 @@ int RunMainWindow(int show, bool indexer, std::wstring remoteHost) {
         }
 
         if (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE && window.CancelDrag()) {
+            continue;
+        }
+
+        /* let Windows traverse the visible tab stops, including the
+        dividers. leave enter and escape to the focused control. */
+        if (message.message == WM_KEYDOWN && message.wParam == VK_TAB && GetKeyState(VK_CONTROL) >= 0 &&
+            GetAncestor(message.hwnd, GA_ROOT) == window.m_hWnd && IsDialogMessageW(window, &message))
+        {
             continue;
         }
 

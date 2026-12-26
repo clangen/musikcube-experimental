@@ -6,6 +6,7 @@
 namespace {
     using Box = wtl::LinearLayout;
     using Align = Box::Alignment;
+    using wtl::Visibility;
 
     RECT Bounds(HWND child) {
         RECT bounds {};
@@ -176,6 +177,89 @@ namespace {
         }
     }
 
+    bool Shown(HWND child) {
+        return (GetWindowLongPtrW(child, GWL_STYLE) & WS_VISIBLE) != 0;
+    }
+
+    void CheckVisibility(HWND host, HWND first, HWND second, HWND third) {
+        /* test with a hidden parent. a child's requested visibility
+        must survive until its host is shown. */
+        const RECT bounds { 0, 0, 100, 30 };
+        auto row = Box::Row(4,
+            {
+                Box::Control(first, Visibility::Visible).Width(20),
+                Box::Text(second).Width(36).SetVisibility(Visibility::Invisible),
+                Box::Control(third).Flex(),
+            });
+        assert(row.Measure(100).cx == 64);
+        wtl::ChildLayout layout(host);
+        row.Arrange(layout, bounds);
+        layout.Apply();
+        assert(Shown(first) && !Shown(second) && !Shown(third));
+        Check(second, { 24, 0, 60, 30 });
+        Check(third, { 64, 0, 100, 30 });
+
+        /* removing a padded, weighted subtree leaves a single gap.
+        its large caption must not influence either measured dimension. */
+        RECT marker = bounds;
+        auto panel = Box::Column(7,
+            {
+                Box::Text(second, Box::TextFlow::Wrap).Width(90).Height(70),
+                Box::Region(marker).Height(20),
+            });
+        auto collapsed = Box::Row(4,
+            {
+                Box::Control(first).Width(20),
+                panel.Padding(8, 5).Flex(8).SetVisibility(Visibility::Gone),
+                Box::Control(third, Visibility::Visible).Flex(),
+            });
+        const auto size = collapsed.Measure(100);
+        assert(size.cx == 24 && size.cy == 0 && EqualRect(&marker, &bounds));
+        wtl::ChildLayout next(host);
+        collapsed.Arrange(next, bounds);
+        assert(IsRectEmpty(&marker));
+        next.Apply();
+        assert(Shown(first) && !Shown(second) && Shown(third));
+        Check(third, { 24, 0, 100, 30 });
+        const auto hidden = Bounds(second);
+        assert(IsRectEmpty(&hidden));
+    }
+
+    void CheckGroupVisibility(HWND host, HWND first, HWND second, HWND third) {
+        RECT footer {};
+        auto group = Box::Column(3,
+            {
+                Box::Control(first).Height(10),
+                Box::Control(second, Visibility::Gone).Height(60),
+                Box::Control(third, Visibility::Visible).Flex(),
+                Box::Region(footer).Height(8),
+            });
+
+        /* changing the parent must not overwrite each child's own
+        visibility or leave stale bounds after the group reappears. */
+        for (auto state : { Visibility::Invisible, Visibility::Visible, Visibility::Gone, Visibility::Visible }) {
+            group.SetVisibility(state);
+            const auto size = group.Measure(100);
+            assert(size.cy == (state == Visibility::Gone ? 0 : 24));
+            wtl::ChildLayout layout(host);
+            group.Arrange(layout, { 0, 0, 90, 50 });
+            layout.Apply();
+            assert(!Shown(second));
+            assert(Shown(first) == (state == Visibility::Visible));
+            assert(Shown(third) == (state == Visibility::Visible));
+            if (state == Visibility::Gone) {
+                assert(IsRectEmpty(&footer));
+                const auto hidden = Bounds(third);
+                assert(IsRectEmpty(&hidden));
+            }
+            else {
+                Check(first, { 0, 0, 90, 10 });
+                Check(third, { 0, 13, 90, 39 });
+                assert(footer.top == 42 && footer.bottom == 50);
+            }
+        }
+    }
+
     void CheckRounding(HWND host) {
         /* a narrow parent must never spend its entire width on gaps or
         shrink the middle child when a single pixel becomes available. */
@@ -218,6 +302,8 @@ int main() {
     CheckMeasurement(host, first, second);
     CheckWrapping(host, first, second);
     CheckNesting(host, first, second, third);
+    CheckVisibility(host, first, second, third);
+    CheckGroupVisibility(host, first, second, third);
     CheckRounding(host);
     DestroyWindow(host);
 }

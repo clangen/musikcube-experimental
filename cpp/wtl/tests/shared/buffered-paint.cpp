@@ -121,7 +121,7 @@ namespace {
 
         wtl::ChildLayout layout(host);
         layout.Place(moving, 10, 0, 40, 20);
-        layout.Place(hiding, 50, 0, 20, 20, false);
+        layout.Place(hiding, 50, 0, 20, 20, wtl::Visibility::Invisible);
         layout.Place(stationary, 100, 0, 20, 20);
         assert(layout.Resizing());
         layout.Apply();

@@ -67,12 +67,12 @@ int main() {
     assert(EqualRect(&docked, &reloaded));
 
     DockTree categories;
-    categories.Reset(false, { 0, 1, 2 }, { 240, 120 });
+    categories.Reset(false, { 0, 1, 2 });
     categories.Arrange(bounds, true, true);
     const RECT sidebar = categories.Bounds(DockItem::Sources);
     const RECT album = categories.Bounds(DockItem::Albums);
-    assert(sidebar.right - sidebar.left == 240);
-    assert(album.bottom - album.top == 120);
+    assert(sidebar.right - sidebar.left >= 156);
+    assert(album.bottom - album.top >= 50);
     assert(DockTree::EdgeAt(album, { album.left + 2, (album.top + album.bottom) / 2 }) == DockEdge::Left);
     assert(DockTree::EdgeAt(album, { (album.left + album.right) / 2, album.bottom - 2 }) == DockEdge::Bottom);
     assert(!DockTree::EdgeAt(album, { (album.left + album.right) / 2, (album.top + album.bottom) / 2 }));

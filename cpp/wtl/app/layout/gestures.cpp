@@ -24,29 +24,10 @@ LRESULT MainWindow::OnMove(UINT, WPARAM, LPARAM l, BOOL&) {
             target.sidebarRow >= 0 ? CopyCursor() : LoadCursor(nullptr, target.trackRow >= 0 ? IDC_ARROW : IDC_NO));
     }
 
-    if (dock.draggingDivider != Divider::None) {
-        dock.pendingDividerExtent = frameLayout.DividerExtent(m_hWnd, dock.draggingDivider, l);
-
-        if (!dock.dividerTimerPending) {
-            dock.dividerTimerPending = SetTimer(DividerTimer, FrameIntervalMs) != 0;
-
-            if (!dock.dividerTimerPending) {
-                ApplyDividerExtent();
-            }
-        }
-    }
-
     return 0;
 }
 
 LRESULT MainWindow::OnLostCapture(UINT, WPARAM, LPARAM, BOOL&) {
-    if (dock.draggingDivider != Divider::None && dock.pendingDividerExtent) {
-        ApplyDividerExtent();
-    }
-
-    KillTimer(DividerTimer);
-    dock.dividerTimerPending = false;
-    dock.pendingDividerExtent.reset();
     if (dragRow >= 0) {
         SetCursor(LoadCursor(nullptr, IDC_ARROW));
     }
@@ -57,12 +38,6 @@ LRESULT MainWindow::OnLostCapture(UINT, WPARAM, LPARAM, BOOL&) {
     draggedPlaylistRows.clear();
     categoryTrackDrag = false;
 
-    const bool finishResize = dock.FinishResize(m_hWnd);
-
-    if (finishResize && !closing) {
-        Relayout();
-    }
-
     return 0;
 }
 
@@ -70,7 +45,7 @@ bool MainWindow::CancelDrag() {
     if (dock.drag.Cancel()) {
         return true;
     }
-    if (dragRow < 0 && dock.draggingDivider == Divider::None) {
+    if (dragRow < 0) {
         return false;
     }
 
@@ -80,13 +55,6 @@ bool MainWindow::CancelDrag() {
 }
 
 LRESULT MainWindow::OnRelease(UINT, WPARAM, LPARAM l, BOOL&) {
-    if (dock.draggingDivider != Divider::None) {
-        dock.pendingDividerExtent = frameLayout.DividerExtent(m_hWnd, dock.draggingDivider, l);
-        ApplyDividerExtent();
-        ReleaseCapture();
-        return 0;
-    }
-
     const int from = dragRow;
     const auto playlist = draggedPlaylist;
     auto target = FindDropTarget({ GET_X_LPARAM(l), GET_Y_LPARAM(l) });

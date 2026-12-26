@@ -16,9 +16,6 @@ void MainWindow::DockTabsAtBottom(bool bottom) {
 }
 
 void MainWindow::BeginPaneDrag(int index, POINT point) {
-    if (index != PaneIndex::Playback) {
-        frameLayout.PrepareDocking(m_hWnd, showGenres, navigation.BrowseVisible());
-    }
     dock.drag.Begin(m_hWnd, point, PanePreview(index), [this, index](POINT outside) {
         FloatPane(index, outside);
     });
@@ -43,7 +40,6 @@ wtl::Docking::Preview MainWindow::PanePreview(int index) {
         },
         [this, index](DockTree next) {
             UnhostPane(index);
-            frameLayout.flexible = true;
             frameLayout.tree = std::move(next);
             CommitDocking();
         },

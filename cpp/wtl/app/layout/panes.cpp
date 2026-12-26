@@ -67,7 +67,7 @@ const wchar_t* MainWindow::PaneTitle(int index) {
 }
 
 SIZE MainWindow::DockPaneSize(int index) {
-    if (!dock.floating[index] && frameLayout.flexible) {
+    if (!dock.floating[index]) {
         const RECT bounds = frameLayout.tree.Bounds(PaneItem(index));
 
         if (!IsRectEmpty(&bounds)) {
@@ -132,7 +132,6 @@ void MainWindow::FloatPane(int index, POINT point) {
         frameLayout.playbackFloating = true;
     }
     else {
-        frameLayout.flexible = true;
         frameLayout.tree.Remove(PaneItem(index));
     }
 
@@ -158,11 +157,6 @@ LRESULT MainWindow::OnFloatingMoveEnd(UINT, WPARAM index, LPARAM, BOOL&) {
 
 LRESULT MainWindow::OnPaneView(WORD, WORD id, HWND, BOOL&) {
     int pane = id - IDM_VIEW_GENRES;
-
-    if (!frameLayout.flexible) {
-        frameLayout.tree.Reset(frameLayout.sourcesRight, frameLayout.categoryOrder);
-        frameLayout.flexible = true;
-    }
 
     if (pane == PaneIndex::Genres) {
         showGenres = true;
@@ -206,11 +200,6 @@ void MainWindow::HidePane(int pane) {
         UnhostPane(pane);
     }
 
-    if (!frameLayout.flexible) {
-        frameLayout.tree.Reset(frameLayout.sourcesRight, frameLayout.categoryOrder);
-        frameLayout.flexible = true;
-    }
-
     frameLayout.tree.Remove(PaneItem(pane));
 
     if (pane == PaneIndex::Equalizer && equalizer) {
@@ -225,10 +214,10 @@ LRESULT MainWindow::OnDockCommand(WORD, WORD id, HWND, BOOL&) {
     if (id == IDM_DOCK_SOURCES) {
         frameLayout.sourcesRight = !frameLayout.sourcesRight;
 
-        if (frameLayout.flexible) {
-            frameLayout.tree.Move(
-                DockItem::Sources, DockItem::Tracks, frameLayout.sourcesRight ? DockEdge::Right : DockEdge::Left);
-        }
+        const SIZE size = DockPaneSize(PaneIndex::Sources);
+        UnhostPane(PaneIndex::Sources);
+        frameLayout.tree.MoveToRoot(
+            DockItem::Sources, frameLayout.sourcesRight ? DockEdge::Right : DockEdge::Left, size);
     }
     else if (id == IDM_DOCK_TABS) {
         DockTabsAtBottom(!frameLayout.tabsBottom);
@@ -246,7 +235,10 @@ LRESULT MainWindow::OnDockCommand(WORD, WORD id, HWND, BOOL&) {
 
 void MainWindow::CommitDocking() {
     Relayout();
+    SaveDocking();
+}
 
+void MainWindow::SaveDocking() {
     const auto isFloating = [](const auto& pane) {
         return bool(pane);
     };

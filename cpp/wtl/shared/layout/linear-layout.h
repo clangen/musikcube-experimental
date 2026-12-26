@@ -2,6 +2,7 @@
 
 #include "child-layout.h"
 #include <climits>
+#include <optional>
 #include <vector>
 
 namespace wtl {
@@ -18,12 +19,16 @@ namespace wtl {
 
         /* `Control()` takes the size its parent assigns. `Text()` also
         measures the current caption in the control's font. */
-        static LinearLayout Control(HWND window);
+        static LinearLayout Control(HWND window, std::optional<Visibility> visibility = {});
         static LinearLayout Text(HWND window, TextFlow flow = TextFlow::SingleLine);
 
         /* reserve space for another layout system, such as a tab strip or
         splitter. `Arrange()` writes the bounds before `ChildLayout::Apply()`. */
         static LinearLayout Region(RECT& bounds);
+
+        /* invisible keeps the assigned space. gone removes the entire
+        subtree and its gaps. omit visibility to preserve the window style. */
+        LinearLayout& SetVisibility(Visibility visibility);
 
         /* a single argument fixes the dimension. two arguments bound it. */
         LinearLayout& Width(int pixels);
@@ -70,6 +75,16 @@ namespace wtl {
         Dimension& Along(Axis axis);
         bool StacksAlong(Axis axis) const;
 
+        /* gone children still need to be hidden during placement. skip
+        them only for measuring and dividing the available space. */
+        template<class Visit> void ForEachInLayout(Visit visit) {
+            for (auto& child : this->children) {
+                if (child.visibility != Visibility::Gone) {
+                    visit(child);
+                }
+            }
+        }
+
         void MeasureWidths();
         void MeasureHeights();
         void MeasureDimension(Axis axis, int content);
@@ -77,7 +92,7 @@ namespace wtl {
         void Allocate(Axis axis);
         void Distribute(Axis axis, int inset, int available);
         void Grow(Axis axis, int extra);
-        void Place(ChildLayout& layout, POINT origin);
+        void Place(ChildLayout& layout, POINT origin, std::optional<Visibility> inherited);
 
         Kind kind;
         std::vector<LinearLayout> children;
@@ -88,6 +103,7 @@ namespace wtl {
         Dimension height;
 
         HWND window = nullptr;
+        std::optional<Visibility> visibility;
         RECT* region = nullptr;
         TextFlow flow = TextFlow::SingleLine;
     };

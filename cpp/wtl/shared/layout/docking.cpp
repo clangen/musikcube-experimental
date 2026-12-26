@@ -39,7 +39,7 @@ namespace wtl {
         }
     }
 
-    void Docking::StartResize(ResizeAxis axis, std::function<void(POINT)> move) {
+    void Docking::StartResize(ResizeAxis axis, Resize move) {
         resize = std::move(move);
         SetCursor(LoadCursor(nullptr, axis == ResizeAxis::Horizontal ? IDC_SIZEWE : IDC_SIZENS));
         Frame::BeginResize(frame);
@@ -88,7 +88,9 @@ namespace wtl {
         guide.Hide();
         if (host) {
             auto layout = std::exchange(finishResize, {});
-            resize = {};
+            if (auto restore = std::exchange(resize, {}); restore && layout) {
+                restore(std::nullopt);
+            }
             RemoveWindowSubclass(host, Input, 0);
             if (GetCapture() == host) {
                 ReleaseCapture();
@@ -128,6 +130,7 @@ namespace wtl {
             }
             // Release capture before the callback reparents or destroys controls.
             auto commit = std::move(self.drop);
+            self.resize = {};
             self.Cancel();
             if (commit) {
                 commit();

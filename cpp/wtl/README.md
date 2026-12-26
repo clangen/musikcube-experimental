@@ -50,7 +50,9 @@ On Windows 11 22H2 or later, **Settings → Appearance → Acrylic background** 
 
 The main window and each floating pane follow the display scale of their own monitor. Use Ctrl++ and Ctrl+- to zoom in or out in 10% steps, and Ctrl+0 to reset to 100%. The main window resizes with the content up to the limits of the monitor’s work area. Maximized windows stay maximized.
 
-Drag a pane by its heading. The shaded area shows where the pane will land. Use the arrows inside another pane to split it, or the arrows around the window to dock along an outer edge. Press Escape to cancel. Drag a splitter to resize adjacent panes.
+Drag a pane by its heading. The shaded area shows where the pane will land. Use the arrows inside another pane to split it, or the arrows around the window to dock along an outer edge.
+
+Drag the gap between panes to resize them. For keyboard resizing, press Tab or Shift+Tab until the divider is highlighted, then use the arrow keys. Escape cancels a drag and restores the previous layout.
 
 To move the library tabs, drag the empty space beside them to the top or bottom of the window. You can also choose **Settings → Layout → Dock tabs at bottom**. Drag the current title or **nothing playing** to move the playback controls. If both bars share an edge, the tabs sit on the outside.
 
@@ -101,6 +103,8 @@ ctest --test-dir build/shared -C Release --output-on-failure
 See [Using the shared controls](shared/README.md) for integration details.
 
 ## Source layout
+
+The default and customized layouts share one [dock tree](app/layout/dock-tree.cpp). It assigns a rectangle to each pane. The [frame](app/layout/frame-layout.cpp) and [transport](app/playback/transport-layout.h) use linear layouts inside those rectangles and move all sibling windows in a single batch. The [list models](app/library/list-models.cpp) draw the track and category rows using the existing page caches.
 
 - `shared/` builds as `wtl-shared`. Its controls, drawing, layout, text and theme code depend only on Windows, ATL and WTL. Keep player settings, translations and musikcore types in the app.
 - `app/main-window.*` owns the frame and routes messages. Handlers live with the corresponding features in `app/layout/`, `app/library/`, `app/navigation/` and `app/playback/`. The shared docking components handle dragging, previews, splitters, floating windows and layout serialization. The player supplies its pane IDs, default arrangement and visibility rules in `app/layout/dock-tree.*`.

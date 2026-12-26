@@ -16,8 +16,9 @@ namespace {
 }
 
 int main() {
-    // Keep the host hidden so the test can run without a visible desktop.
-    // WM_SETREDRAW can independently change the children's WS_VISIBLE bits.
+    /* keep the host hidden so the test can run without a visible desktop.
+    WM_SETREDRAW can independently change the children's WS_VISIBLE bits. */
+    using wtl::Visibility;
     HWND host = CreateWindowW(L"STATIC", nullptr, WS_POPUP, 0, 0, 400, 300, nullptr, nullptr, nullptr, nullptr);
     assert(host);
 
@@ -31,10 +32,10 @@ int main() {
     const RECT inner = ChildBounds(first, nested);
     wtl::ChildLayout layout(host);
     layout.Place(first, 20, 30, 100, 80);
-    layout.Place(second, 120, 30, 100, 80, true);
+    layout.Place(second, 120, 30, 100, 80, Visibility::Visible);
     layout.Place(nested, 0, 0, 50, 50);
 
-    // Queueing must leave the current frame intact until Apply.
+    /* queueing must leave the current frame intact until `Apply()`. */
     RECT current = ChildBounds(host, first);
     assert(EqualRect(&before, &current));
     assert(!HasVisibleStyle(second));
@@ -45,15 +46,49 @@ int main() {
     assert(EqualRect(&expected, &current));
     assert(HasVisibleStyle(first) && HasVisibleStyle(second));
 
-    // A sibling pass must leave children of another parent alone.
+    /* a sibling pass must leave children of another parent alone. */
     current = ChildBounds(first, nested);
     assert(EqualRect(&inner, &current));
 
     wtl::ChildLayout hide(host);
-    hide.Place(first, 20, 30, 100, 80, false);
+    hide.Place(first, 20, 30, 100, 80, Visibility::Invisible);
     hide.Place(second, 30, 30, 150, 80);
     hide.Apply();
     assert(!HasVisibleStyle(first) && HasVisibleStyle(second));
+    current = ChildBounds(host, first);
+    assert(EqualRect(&expected, &current));
+
+    /* a collapsed child occupies no space. assigning bounds again
+    without an explicit visibility must keep it hidden. */
+    wtl::ChildLayout collapse(host);
+    collapse.Place(first, 20, 30, 100, 80, Visibility::Gone);
+    collapse.Apply();
+    current = ChildBounds(host, first);
+    assert(!HasVisibleStyle(first));
+    assert(current.left == current.right && current.top == current.bottom);
+
+    wtl::ChildLayout restore(host);
+    restore.Place(first, 20, 30, 100, 80);
+    restore.Apply();
+    current = ChildBounds(host, first);
+    assert(!HasVisibleStyle(first) && EqualRect(&expected, &current));
+
+    wtl::ChildLayout show(host);
+    show.Place(first, 20, 30, 100, 80, Visibility::Visible);
+    show.Apply();
+    assert(HasVisibleStyle(first));
+
+    /* a pane omitted from the tree can keep its native geometry. */
+    wtl::ChildLayout omit(host);
+    omit.Hide(first);
+    omit.Hide(nested);
+    omit.Hide(nullptr);
+    assert(HasVisibleStyle(first));
+    omit.Apply();
+    current = ChildBounds(host, first);
+    assert(!HasVisibleStyle(first) && EqualRect(&expected, &current));
+    current = ChildBounds(first, nested);
+    assert(EqualRect(&inner, &current));
 
     assert(!layout.Resizing());
     DestroyWindow(host);

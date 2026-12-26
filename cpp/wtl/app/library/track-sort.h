@@ -6,7 +6,9 @@
 
 class TrackSortRows {
 public:
+    static constexpr int TitleColumn = 1;
     static constexpr int TimeColumn = 5;
+    static constexpr int RatingColumn = 6;
     static constexpr int LibraryColumn = 7;
     using LibraryLabel = std::function<std::wstring(size_t)>;
     void Append(const musik::core::api::TrackPage& page, int column, const LibraryLabel& libraryLabel);

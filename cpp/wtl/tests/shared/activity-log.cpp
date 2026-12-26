@@ -21,7 +21,7 @@ int main() {
         log.Append(std::to_wstring(index) + L" " + std::wstring(100, L'x'));
     };
 
-    // New rows follow the end of the log until the reader scrolls up.
+    /* new rows follow the end of the log until the reader scrolls up. */
     for (int index = 0; index < 500; ++index) {
         append(index);
     }
@@ -29,9 +29,10 @@ int main() {
     assert(list.GetTopIndex() + list.GetCountPerPage() >= 500);
     assert(read(0, 0).size() == 10 && read(499, 1).find(L"499 ") == 0);
 
-    // Evict enough old rows to force a change of indices while reading.
+    /* evict enough old rows to force a change of indices while reading. */
     wtl::ListPosition { 350, 0 }.Restore(list);
     list.SetItemState(354, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    list.SetSelectionMark(354);
     const auto top = read(list.GetTopIndex(), 1);
     const auto selected = read(354, 1);
     for (int index = 500; index < 650; ++index) {
@@ -42,6 +43,12 @@ int main() {
     assert(list.GetSelectedCount() == 1);
     assert(read(list.GetNextItem(-1, LVNI_SELECTED), 1) == selected);
     assert(read(list.GetNextItem(-1, LVNI_FOCUSED), 1) == selected);
+    assert(read(list.GetSelectionMark(), 1) == selected);
     assert(read(list.GetItemCount() - 1, 1).find(L"649 ") == 0);
+
+    /* a multiline error occupies one row, even when the reader stays above it. */
+    log.Append(L"first\r\nsecond\nthird");
+    assert(read(list.GetItemCount() - 1, 1) == L"first  second third");
+    assert(read(list.GetTopIndex(), 1) == top);
     log.DestroyWindow();
 }

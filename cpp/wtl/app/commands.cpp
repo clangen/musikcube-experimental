@@ -23,19 +23,11 @@ LRESULT MainWindow::OnView(WORD, WORD id, HWND, BOOL&) {
 
     showGenres = !showGenres;
     LayoutBrowse();
-    RECT rc;
-    GetClientRect(&rc);
-    SendMessage(WM_SIZE, 0, MAKELPARAM(rc.right, rc.bottom));
     return 0;
 }
 
 LRESULT MainWindow::OnTools(WORD, WORD id, HWND, BOOL&) {
     if (id == IDC_EQUALIZER) {
-        if (!frameLayout.flexible) {
-            frameLayout.tree.Reset(frameLayout.sourcesRight, frameLayout.categoryOrder);
-            frameLayout.flexible = true;
-        }
-
         if (dock.floating[PaneIndex::Equalizer]) {
             DockFloating(PaneIndex::Equalizer);
         }
@@ -84,7 +76,7 @@ LRESULT MainWindow::OnTools(WORD, WORD id, HWND, BOOL&) {
             const wchar_t* paneNames[] { L"show_genres", L"show_artists", L"show_albums" };
 
             for (int i = 0; i < 3; ++i) {
-                if (frameLayout.flexible && !frameLayout.tree.Contains(PaneItem(i)) && !dock.floating[i]) {
+                if (!frameLayout.tree.Contains(PaneItem(i)) && !dock.floating[i]) {
                     AppendMenuW(layout, MF_STRING, IDM_VIEW_GENRES + i, Localize(paneNames[i]).c_str());
                 }
             }

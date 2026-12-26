@@ -10,16 +10,8 @@ namespace PaneIndex {
     constexpr int CategoryCount = 3;
 }
 
-// Player-specific divider settings, pane hosts and heading menu state.
 class DockController {
 public:
-    void BeginResize(CWindow frame, FrameLayout& layout, POINT pointer, bool browseVisible);
-    bool FinishResize(HWND frame);
-
-    Divider draggingDivider = Divider::None;
-    bool dividerTimerPending = false;
-    std::optional<int> pendingDividerExtent;
-
     wtl::Docking drag;
     int hoverDockMenu = -1;
     int pressedDockMenu = -1;

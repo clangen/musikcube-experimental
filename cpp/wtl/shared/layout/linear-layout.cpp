@@ -77,9 +77,10 @@ namespace wtl {
         return column;
     }
 
-    LinearLayout LinearLayout::Control(HWND window) {
+    LinearLayout LinearLayout::Control(HWND window, std::optional<Visibility> visibility) {
         LinearLayout control(Kind::Control);
         control.window = window;
+        control.visibility = visibility;
         return control;
     }
 
@@ -94,6 +95,11 @@ namespace wtl {
         LinearLayout slot(Kind::Region);
         slot.region = &bounds;
         return slot;
+    }
+
+    LinearLayout& LinearLayout::SetVisibility(Visibility visibility) {
+        this->visibility = visibility;
+        return *this;
     }
 
     LinearLayout& LinearLayout::Width(int pixels) {
@@ -141,6 +147,10 @@ namespace wtl {
     }
 
     SIZE LinearLayout::Measure(int availableWidth) {
+        if (this->visibility == Visibility::Gone) {
+            return {};
+        }
+
         /* the caller may shrink a window to the returned width. measure
         line breaks at that width so the returned height still fits. */
         MeasureWidths();
@@ -151,9 +161,9 @@ namespace wtl {
     }
 
     void LinearLayout::MeasureWidths() {
-        for (auto& child : this->children) {
+        ForEachInLayout([](LinearLayout& child) {
             child.MeasureWidths();
-        }
+        });
 
         const SIZE caption = this->kind == Kind::Text ? MeasureCaption(this->window) : SIZE {};
         this->height.desired = caption.cy;
@@ -164,9 +174,9 @@ namespace wtl {
         /* a narrower label can need another line. resolve widths before
         measuring heights so the next row moves down in the same frame. */
         Allocate(Axis::Horizontal);
-        for (auto& child : this->children) {
+        ForEachInLayout([](LinearLayout& child) {
             child.MeasureHeights();
-        }
+        });
 
         int content = this->height.desired;
         if (this->kind == Kind::Text && this->flow == TextFlow::Wrap) {
@@ -183,20 +193,25 @@ namespace wtl {
 
         /* siblings add their lengths along a row or column. across it, the
         largest child sets the size needed by the entire group. */
-        if (!this->children.empty() && StacksAlong(axis)) {
-            required = desired = (static_cast<long long>(this->children.size()) - 1) * this->gap;
-            for (auto& child : this->children) {
-                const auto& size = child.Along(axis);
+        const bool stacked = StacksAlong(axis);
+        int count = 0;
+        ForEachInLayout([&](LinearLayout& child) {
+            const auto& size = child.Along(axis);
+            if (stacked) {
+                ++count;
                 required += size.required;
                 desired += size.desired;
             }
-        }
-        else {
-            for (auto& child : this->children) {
-                const auto& size = child.Along(axis);
+            else {
                 required = std::max<long long>(required, size.required);
                 desired = std::max<long long>(desired, size.desired);
             }
+        });
+
+        if (count > 1) {
+            const auto spacing = 1LL * (count - 1) * this->gap;
+            required += spacing;
+            desired += spacing;
         }
 
         const auto padding = 2LL * dimension.padding;
@@ -217,7 +232,7 @@ namespace wtl {
             Distribute(axis, inset, available);
         }
         else {
-            for (auto& child : this->children) {
+            ForEachInLayout([&](LinearLayout& child) {
                 auto& size = child.Along(axis);
                 const bool stretch = child.alignment == Alignment::Stretch;
                 size.extent = std::min(available, stretch ? size.maximum : size.desired);
@@ -229,26 +244,30 @@ namespace wtl {
                 else if (child.alignment == Alignment::End) {
                     size.offset += slack;
                 }
-            }
+            });
         }
     }
 
     void LinearLayout::Distribute(Axis axis, int inset, int available) {
-        /* in a tiny region leave room for the children before allocating
-        gaps. shrink the gaps one pixel at a time. */
-        const int count = static_cast<int>(this->children.size());
-        const int gaps = count - 1;
-        const long long spacing = std::min<long long>(std::max(0, available - count), 1LL * gaps * this->gap);
-        const int space = available - static_cast<int>(spacing);
-
+        int count = 0;
         long long required = 0;
         long long desired = 0;
-        for (auto& child : this->children) {
+        ForEachInLayout([&](LinearLayout& child) {
+            ++count;
             auto& size = child.Along(axis);
             size.extent = child.weight ? size.required : size.desired;
             required += size.required;
             desired += size.extent;
+        });
+        if (!count) {
+            return;
         }
+
+        /* in a tiny region leave room for the children before allocating
+        gaps. shrink the gaps one pixel at a time. */
+        const int gaps = count - 1;
+        const long long spacing = std::min<long long>(std::max(0, available - count), 1LL * gaps * this->gap);
+        const int space = available - static_cast<int>(spacing);
 
         /* give up preferred sizes before violating minimums. when even
         those cannot fit, shrink proportionally so no child overlaps. */
@@ -256,7 +275,7 @@ namespace wtl {
             const bool belowMinimum = space < required;
             Shares shares = belowMinimum ? Shares { space, required } : Shares { space - required, desired - required };
 
-            for (auto& child : this->children) {
+            ForEachInLayout([&](LinearLayout& child) {
                 auto& size = child.Along(axis);
                 if (belowMinimum) {
                     size.extent = shares.Take(size.required);
@@ -264,7 +283,7 @@ namespace wtl {
                 else {
                     size.extent = size.required + shares.Take(size.extent - size.required);
                 }
-            }
+            });
         }
         else {
             Grow(axis, space - static_cast<int>(desired));
@@ -272,11 +291,11 @@ namespace wtl {
 
         int offset = inset;
         Shares separators { spacing, gaps };
-        for (auto& child : this->children) {
+        ForEachInLayout([&](LinearLayout& child) {
             auto& size = child.Along(axis);
             size.offset = offset;
             offset += size.extent + separators.Take(1);
-        }
+        });
     }
 
     void LinearLayout::Grow(Axis axis, int extra) {
@@ -284,49 +303,65 @@ namespace wtl {
         other flexible siblings. each retry removes at least one candidate. */
         while (extra > 0) {
             Shares shares { extra, 0 };
-            for (auto& child : this->children) {
+            ForEachInLayout([&](LinearLayout& child) {
                 const auto& size = child.Along(axis);
                 if (size.extent < size.maximum) {
                     shares.weight += child.weight;
                 }
-            }
+            });
             if (!shares.weight) {
                 return;
             }
 
-            for (auto& child : this->children) {
+            ForEachInLayout([&](LinearLayout& child) {
                 auto& size = child.Along(axis);
                 if (size.extent < size.maximum) {
                     const int growth = std::min(size.maximum - size.extent, shares.Take(child.weight));
                     size.extent += growth;
                     extra -= growth;
                 }
-            }
+            });
         }
     }
 
     void LinearLayout::Arrange(ChildLayout& layout, RECT bounds) {
         /* the host has already chosen the final width. use all of it
         when measuring wrapped text, even if the content could fit in less. */
-        MeasureWidths();
-        this->width.extent = std::clamp<int>(bounds.right - bounds.left, 0, this->width.maximum);
-        MeasureHeights();
+        if (this->visibility != Visibility::Gone) {
+            MeasureWidths();
+            this->width.extent = std::clamp<int>(bounds.right - bounds.left, 0, this->width.maximum);
+            MeasureHeights();
+            this->height.extent = std::clamp<int>(bounds.bottom - bounds.top, 0, this->height.maximum);
+        }
 
-        this->height.extent = std::clamp<int>(bounds.bottom - bounds.top, 0, this->height.maximum);
-        Place(layout, { bounds.left, bounds.top });
+        Place(layout, { bounds.left, bounds.top }, {});
     }
 
-    void LinearLayout::Place(ChildLayout& layout, POINT origin) {
+    void LinearLayout::Place(ChildLayout& layout, POINT origin, std::optional<Visibility> inherited) {
+        /* a hidden group hides all descendants without overwriting their
+        individual choices for the next time the group becomes visible. */
+        auto state = this->visibility;
+        if (!state || inherited == Visibility::Gone ||
+            (inherited == Visibility::Invisible && state != Visibility::Gone))
+        {
+            state = inherited;
+        }
+        const bool gone = state == Visibility::Gone;
+
         if (this->window) {
-            layout.Place(this->window, origin.x, origin.y, this->width.extent, this->height.extent);
+            layout.Place(this->window, origin.x, origin.y, this->width.extent, this->height.extent, state);
         }
         else if (this->region) {
-            *this->region = { origin.x, origin.y, origin.x + this->width.extent, origin.y + this->height.extent };
+            *this->region = gone
+                ? RECT {}
+                : RECT { origin.x, origin.y, origin.x + this->width.extent, origin.y + this->height.extent };
         }
         else {
-            Allocate(Axis::Vertical);
+            if (!gone) {
+                Allocate(Axis::Vertical);
+            }
             for (auto& child : this->children) {
-                child.Place(layout, { origin.x + child.width.offset, origin.y + child.height.offset });
+                child.Place(layout, { origin.x + child.width.offset, origin.y + child.height.offset }, state);
             }
         }
     }

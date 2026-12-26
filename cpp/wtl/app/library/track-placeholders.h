@@ -44,13 +44,13 @@ private:
         switch (column) {
             case 0: // Track number
                 return 14;
-            case 1: // Title
+            case TrackSortRows::TitleColumn:
                 return 48 + row % 7 * 9;
             case 2: // Artist
                 return 26 + (row + 2) % 5 * 8;
             case TrackSortRows::TimeColumn:
                 return 35;
-            case 6: // Rating
+            case TrackSortRows::RatingColumn:
                 return 52;
             default: // Album and genre
                 return 30 + (row + 4) % 5 * 9;

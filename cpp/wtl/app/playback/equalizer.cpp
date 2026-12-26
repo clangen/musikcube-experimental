@@ -360,29 +360,32 @@ namespace {
             int frequencyHeight = showFrequencies ? label : 0;
             int readoutHeight = showReadouts ? label : 0;
             int sliderHeight = std::max(0, int(bounds.bottom) - top - frequencyHeight - readoutHeight);
+            using wtl::Visibility;
             wtl::ChildLayout layout(dialog);
-            layout.Place(GetDlgItem(dialog, IDC_ENABLE), padding, padding, enableWidth, buttonHeight, true);
+            layout.Place(
+                GetDlgItem(dialog, IDC_ENABLE), padding, padding, enableWidth, buttonHeight, Visibility::Visible);
             HWND combo = GetDlgItem(dialog, IDC_EQ_PRESET);
             RECT comboBounds {};
             GetWindowRect(combo, &comboBounds);
             const int comboHeight = comboBounds.bottom - comboBounds.top;
             const int comboWidth = std::min(presetWidth, data->presetWidth);
             layout.Place(combo, width - buttonWidth - padding * 2 - comboWidth,
-                controlTop + (buttonHeight - comboHeight) / 2, comboWidth, comboHeight, true);
+                controlTop + (buttonHeight - comboHeight) / 2, comboWidth, comboHeight, Visibility::Visible);
             layout.Place(GetDlgItem(dialog, IDC_EQ_RESET), width - buttonWidth - padding, controlTop, buttonWidth,
-                buttonHeight, true);
+                buttonHeight, Visibility::Visible);
             for (int i = 0; i < MC_EQUALIZER_BAND_COUNT; ++i) {
                 int left = width * i / MC_EQUALIZER_BAND_COUNT;
                 int right = width * (i + 1) / MC_EQUALIZER_BAND_COUNT;
                 int columnWidth = right - left;
                 int labelWidth = std::min(width, frequencyWidth);
                 int labelLeft = std::clamp((left + right - labelWidth) / 2, 0, width - labelWidth);
+                const bool showFrequency = showFrequencies && i % frequencyStep == frequencyStep / 2;
                 layout.Place(GetDlgItem(dialog, Frequency + i), labelLeft, top, labelWidth, label,
-                    showFrequencies && i % frequencyStep == frequencyStep / 2);
+                    showFrequency ? Visibility::Visible : Visibility::Invisible);
                 layout.Place(GetDlgItem(dialog, Slider + i), left, top + frequencyHeight, columnWidth, sliderHeight,
-                    columnWidth > 0 && sliderHeight > 0);
+                    columnWidth > 0 && sliderHeight > 0 ? Visibility::Visible : Visibility::Invisible);
                 layout.Place(GetDlgItem(dialog, Readout + i), left, top + frequencyHeight + sliderHeight, columnWidth,
-                    label, showReadouts);
+                    label, showReadouts ? Visibility::Visible : Visibility::Invisible);
             }
 
             layout.Apply();

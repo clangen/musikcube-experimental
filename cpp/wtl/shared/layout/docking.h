@@ -46,6 +46,7 @@ namespace wtl {
         ~Docking() { Cancel(); }
         void Begin(HWND host, POINT pointer, Preview preview, Float floatOutside = {});
         bool Cancel();
+        bool Resizing() const { return static_cast<bool>(this->resize); }
 
         // Splitters resize the live tree. Reapply the layout after each change
         // and once more after the frame leaves its resize preview.
@@ -59,9 +60,14 @@ namespace wtl {
             }
             // Once a pane reaches its minimum size the pointer can leave the
             // splitter. Keep the original hit point so reversing still works.
-            StartResize(axis, [=, &tree, initial = tree](POINT p) {
-                const POINT delta { scale.Logical(p.x) - start.x, scale.Logical(p.y) - start.y };
+            StartResize(axis, [=, &tree, initial = tree](std::optional<POINT> pointer) {
                 tree = initial;
+                /* cancellation restores the snapshot before the frame
+                leaves resize mode and arranges the final layout. */
+                if (!pointer) {
+                    return;
+                }
+                const POINT delta { scale.Logical(pointer->x) - start.x, scale.Logical(pointer->y) - start.y };
                 tree.ResizeAt(start, delta);
                 layout();
             });
@@ -134,9 +140,10 @@ namespace wtl {
     private:
         static LRESULT CALLBACK Input(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
         bool Capture(HWND host);
-        void StartResize(ResizeAxis axis, std::function<void(POINT)> move);
+        using Resize = std::function<void(std::optional<POINT>)>;
+        void StartResize(ResizeAxis axis, Resize move);
         void Move(POINT pointer);
-        std::function<void(POINT)> resize;
+        Resize resize;
         Drop finishResize;
         DockGuide guide;
         HWND frame = nullptr;

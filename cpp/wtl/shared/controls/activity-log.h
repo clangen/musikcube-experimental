@@ -5,12 +5,17 @@
 #include <atlctrls.h>
 #include <atlgdi.h>
 #include "list-view.h"
+#include "list-view-model.h"
 #include <deque>
 #include <string>
 
 namespace wtl {
-    class ActivityLog : public CWindowImpl<ActivityLog> {
+    class ActivityLog : public CWindowImpl<ActivityLog>, private ListViewModel {
     public:
+        struct Actions {
+            std::wstring copy, selectAll;
+        };
+
         DECLARE_WND_CLASS(L"WtlActivityLog")
         BEGIN_MSG_MAP(ActivityLog)
         MESSAGE_HANDLER(WM_CREATE, OnCreate)
@@ -24,13 +29,19 @@ namespace wtl {
         END_MSG_MAP()
 
         void Append(const std::wstring& message);
-        struct Actions {
-            std::wstring copy, selectAll;
-        };
         void Open(HWND owner, const wchar_t* title, Actions actions);
         void ApplyTheme();
 
     private:
+        struct Entry {
+            std::wstring time, message;
+            size_t Size() const { return this->time.size() + this->message.size() + 3; }
+        };
+
+        static constexpr int ListId = 1;
+
+        int Count() const override;
+        std::wstring Text(int row, int column) const override;
         LRESULT OnCreate(UINT, WPARAM, LPARAM, BOOL&);
         LRESULT OnSize(UINT, WPARAM, LPARAM, BOOL&);
         LRESULT OnClose(UINT, WPARAM, LPARAM, BOOL&);
@@ -42,11 +53,6 @@ namespace wtl {
         void UpdateFont();
         void CopySelection();
 
-        struct Entry {
-            std::wstring time, message;
-            size_t Size() const { return time.size() + message.size() + 3; }
-        };
-        static constexpr int ListId = 1;
         CFont font;
         CListViewCtrl view;
         ListView list;

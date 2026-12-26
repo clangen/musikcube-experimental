@@ -12,6 +12,6 @@ class DockTree : public PaneTree {
 public:
     DockTree();
     bool Restore(const std::wstring& saved, bool& playbackTop);
-    void Reset(bool sourcesRight, const std::array<int, 3>& order, SIZE stockExtents = {});
+    void Reset(bool sourcesRight, const std::array<int, 3>& order);
     void Arrange(RECT bounds, bool showGenres, bool browseVisible);
 };

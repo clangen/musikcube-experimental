@@ -51,6 +51,7 @@ public:
     void LoadVisible();
     void RevealCategories(const std::array<std::string, 3>& names);
     void RetryPages();
+    int RowCount(CategoryField field) const;
     const musik::core::api::CategoryEntry* Entry(CategoryField field, int row) const;
     CListViewCtrl artists, albums, genres;
     std::array<wtl::ListView, 3> lists;

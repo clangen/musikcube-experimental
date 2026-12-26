@@ -53,21 +53,26 @@ namespace wtl {
         }
     }
 
-    void ChildLayout::Place(
-        HWND child, int x, int y, int width, int height, std::optional<bool> visibility, std::optional<HWND> after) {
-        if (!child || GetParent(child) != parent) {
+    void ChildLayout::Place(HWND child, int x, int y, int width, int height, std::optional<Visibility> visibility,
+        std::optional<HWND> after) {
+        if (!child || GetParent(child) != this->parent) {
             return;
+        }
+
+        if (visibility == Visibility::Gone) {
+            width = 0;
+            height = 0;
         }
 
         RECT current {};
         GetWindowRect(child, &current);
-        MapWindowPoints(nullptr, parent, reinterpret_cast<POINT*>(&current), 2);
+        MapWindowPoints(nullptr, this->parent, reinterpret_cast<POINT*>(&current), 2);
         RECT next { x, y, x + width, y + height };
 
-        // Test the child's own style. IsWindowVisible also checks its ancestors,
-        // which may temporarily have redraw disabled during a nested layout.
+        /* `IsWindowVisible()` also checks ancestors, which may temporarily
+        have redraw disabled during a nested layout. */
         const bool shown = (GetWindowLongPtrW(child, GWL_STYLE) & WS_VISIBLE) != 0;
-        const bool visible = visibility.value_or(shown);
+        const bool visible = visibility ? *visibility == Visibility::Visible : shown;
 
         if (visible == shown && EqualRect(&current, &next)) {
             return;
@@ -83,16 +88,30 @@ namespace wtl {
             flags |= visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
         }
 
-        // Include exposed pixels at the old location as well as the destination.
+        /* include exposed pixels at the old location as well as the destination. */
         if (shown) {
-            UnionRect(&dirty, &dirty, &current);
+            UnionRect(&this->dirty, &this->dirty, &current);
         }
 
         if (visible) {
-            UnionRect(&dirty, &dirty, &next);
+            UnionRect(&this->dirty, &this->dirty, &next);
         }
 
-        placements.push_back({ child, after.value_or(nullptr), x, y, width, height, flags, shown && visible });
+        this->placements.push_back({ child, after.value_or(nullptr), x, y, width, height, flags, shown && visible });
+    }
+
+    void ChildLayout::Hide(HWND child) {
+        if (!child || GetParent(child) != this->parent || !(GetWindowLongPtrW(child, GWL_STYLE) & WS_VISIBLE)) {
+            return;
+        }
+
+        RECT current {};
+        GetWindowRect(child, &current);
+        MapWindowPoints(nullptr, this->parent, reinterpret_cast<POINT*>(&current), 2);
+        UnionRect(&this->dirty, &this->dirty, &current);
+
+        constexpr UINT flags = SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOREDRAW;
+        this->placements.push_back({ child, nullptr, 0, 0, 0, 0, flags, false });
     }
 
     void ChildLayout::Snapshot(HWND parent, RECT screenBounds) {
@@ -183,8 +202,10 @@ namespace wtl {
 
     void ChildLayout::FinishPreview(HWND parent, RECT& bounds) {
         if (!IsRectEmpty(&bounds)) {
-            RestoreLayers(parent);
+            /* invalidate first so the synchronous paint in `RestoreLayers()`
+            also satisfies this request for each visible list. */
             RedrawWindow(parent, &bounds, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+            RestoreLayers(parent);
             SetRectEmpty(&bounds);
         }
     }

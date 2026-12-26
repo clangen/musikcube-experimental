@@ -20,6 +20,18 @@ namespace {
         }
 
         bool DrawRow(const Row& row) const override {
+            /* the repaint rectangle is deliberately narrower than the list. */
+            RECT client {}, item {};
+            assert(GetClientRect(row.window, &client));
+            assert(ListView_GetItemRect(row.window, row.index, &item, LVIR_BOUNDS));
+            assert(row.bounds.left == 0 && row.bounds.right == client.right);
+            assert(row.bounds.top == item.top && row.bounds.bottom == item.bottom);
+
+            /* column zero has moved to the right of column one. */
+            const RECT first = row.Cell(0);
+            const RECT second = row.Cell(1);
+            assert(first.left == second.right && first.right - first.left == 72);
+            assert(first.top == item.top && first.bottom == item.bottom);
             SetBkMode(row.dc, TRANSPARENT);
             return row.index == 0;
         }
@@ -33,10 +45,17 @@ namespace {
             ++this->painted;
         }
 
+        void DrawGutter(HWND list, HDC dc) const override {
+            assert(ListView_GetItemCount(list) == Count());
+            SetBkMode(dc, TRANSPARENT);
+            ++this->gutters;
+        }
+
         int count = 5;
         int first = -1;
         int last = -1;
         mutable int painted = 0;
+        mutable int gutters = 0;
     };
 }
 
@@ -52,6 +71,8 @@ int main() {
     column.cx = 72;
     assert(ListView_InsertColumn(list, 0, &column) == 0);
     assert(ListView_InsertColumn(list, 1, &column) == 1);
+    int order[] { 1, 0 };
+    assert(ListView_SetColumnOrderArray(list, 2, order));
 
     Model model;
     assert(!model.Refresh(host));
@@ -105,6 +126,16 @@ int main() {
         model.Notify(item.hdr, handled);
     }
     assert(model.painted == 2);
+
+    /* empty lists still need to clear space previously occupied by rows.
+    the gutter painter must leave the caller's drawing state intact. */
+    item.dwDrawStage = CDDS_POSTPAINT;
+    assert(model.Notify(item.hdr, handled) == CDRF_DODEFAULT);
+    model.count = 0;
+    assert(model.Refresh(list, Model::RefreshMode::Reset));
+    assert(model.Notify(item.hdr, handled) == CDRF_DODEFAULT);
+    assert(model.gutters == 2 && GetBkMode(dc) == OPAQUE);
+
     item.hdr.code = NM_CLICK;
     model.Notify(item.hdr, handled);
     assert(!handled);

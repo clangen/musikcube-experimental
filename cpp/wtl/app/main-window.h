@@ -85,8 +85,7 @@ public:
         MESSAGE_HANDLER(WM_THEMECHANGED, OnTheme)
         MESSAGE_HANDLER(WM_EXITSIZEMOVE, OnResizeEnd)
         MESSAGE_HANDLER(WM_SIZE, OnSize)
-        MESSAGE_HANDLER(WM_LBUTTONDOWN, OnSplitter)
-        MESSAGE_HANDLER(WM_SETCURSOR, OnDividerCursor)
+        MESSAGE_HANDLER(WM_LBUTTONDOWN, OnBarDrag)
         MESSAGE_HANDLER(WM_MOUSEMOVE, OnMove)
         MESSAGE_HANDLER(WM_LBUTTONUP, OnRelease)
         MESSAGE_HANDLER(WM_CAPTURECHANGED, OnLostCapture)
@@ -140,20 +139,8 @@ public:
         COMMAND_ID_HANDLER(Shuffle, OnShuffle)
         COMMAND_ID_HANDLER(Repeat, OnRepeat)
         COMMAND_ID_HANDLER(Mute, OnMute)
-        NOTIFY_HANDLER(Artists, NM_CUSTOMDRAW, OnStripe)
-        NOTIFY_HANDLER(Albums, NM_CUSTOMDRAW, OnStripe)
-        NOTIFY_HANDLER(Genres, NM_CUSTOMDRAW, OnStripe)
-        NOTIFY_HANDLER(Tracks, NM_CUSTOMDRAW, OnStripe)
         NOTIFY_HANDLER(Position, NM_CUSTOMDRAW, OnTransportDraw)
         NOTIFY_HANDLER(Volume, NM_CUSTOMDRAW, OnTransportDraw)
-        NOTIFY_HANDLER(Tracks, LVN_GETDISPINFO, OnDisplayInfo)
-        NOTIFY_HANDLER(Artists, LVN_GETDISPINFO, OnCategoryDisplayInfo)
-        NOTIFY_HANDLER(Albums, LVN_GETDISPINFO, OnCategoryDisplayInfo)
-        NOTIFY_HANDLER(Genres, LVN_GETDISPINFO, OnCategoryDisplayInfo)
-        NOTIFY_HANDLER(Artists, LVN_ODCACHEHINT, OnCategoryCacheHint)
-        NOTIFY_HANDLER(Albums, LVN_ODCACHEHINT, OnCategoryCacheHint)
-        NOTIFY_HANDLER(Genres, LVN_ODCACHEHINT, OnCategoryCacheHint)
-        NOTIFY_HANDLER(Tracks, LVN_ODCACHEHINT, OnCacheHint)
         NOTIFY_HANDLER(Tracks, NM_CLICK, OnTrackClick)
         NOTIFY_HANDLER(Tracks, NM_DBLCLK, OnActivate)
         NOTIFY_HANDLER(Artists, LVN_ODSTATECHANGED, OnCategoryChanged)
@@ -167,6 +154,10 @@ public:
         NOTIFY_HANDLER(Artists, LVN_ITEMCHANGED, OnCategoryChanged)
         NOTIFY_HANDLER(Albums, LVN_ITEMCHANGED, OnCategoryChanged)
         NOTIFY_HANDLER(Genres, LVN_ITEMCHANGED, OnCategoryChanged)
+        NOTIFY_ID_HANDLER(Tracks, OnListNotify)
+        NOTIFY_ID_HANDLER(Artists, OnListNotify)
+        NOTIFY_ID_HANDLER(Albums, OnListNotify)
+        NOTIFY_ID_HANDLER(Genres, OnListNotify)
     END_MSG_MAP()
     // clang-format on
 
@@ -179,6 +170,10 @@ public:
     bool SelectAll(HWND target);
 
 private:
+    class LibraryListModel;
+    class TrackListModel;
+    class CategoryListModel;
+
     struct DropTarget {
         int sidebarRow = -1;
         int trackRow = -1;
@@ -186,17 +181,14 @@ private:
     };
 
     static constexpr DWORD ToolbarStyle = WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_ICON | BS_OWNERDRAW;
-    static constexpr int RatingColumn = 6;
     static constexpr int RatingSlotWidth = 14;
     static constexpr UINT SearchTimer = 1;
     static constexpr UINT SummaryRetryTimer = 4;
-    static constexpr UINT DividerTimer = 6;
     static constexpr UINT CategoryRetryTimer = 7;
 
     static constexpr UINT SearchDebounceMs = 300;
     static constexpr UINT CategoryRetryMs = 250;
     static constexpr UINT SummaryRetryMs = 250;
-    static constexpr UINT FrameIntervalMs = 16;
 
     // Lifecycle and dispatch
     void ApplyCaptionTheme();
@@ -233,10 +225,8 @@ private:
     LRESULT OnSize(UINT, WPARAM, LPARAM value, BOOL&);
     void ArrangeChildren();
     void ArrangeToolbar(wtl::ChildLayout& layout);
-    LRESULT OnDividerCursor(UINT, WPARAM child, LPARAM, BOOL& handled);
-    LRESULT OnSplitter(UINT, WPARAM, LPARAM l, BOOL&);
+    LRESULT OnBarDrag(UINT, WPARAM, LPARAM l, BOOL&);
     void Relayout();
-    void ApplyDividerExtent();
 
     // Track and playlist drag operations
     DropTarget FindDropTarget(POINT point);
@@ -278,6 +268,7 @@ private:
     void HidePane(int pane);
     LRESULT OnDockCommand(WORD, WORD id, HWND, BOOL&);
     void CommitDocking();
+    void SaveDocking();
     LRESULT OnFloatingClose(UINT, WPARAM index, LPARAM, BOOL&);
 
     // Sidebar input
@@ -369,11 +360,8 @@ private:
     // Virtual lists
     bool IsActiveTrack(int row) const;
     bool IsUnavailable(int row, const std::optional<musik::core::api::Track>& track) const;
-    LRESULT OnStripe(int, LPNMHDR hdr, BOOL&);
-    LRESULT OnCategoryDisplayInfo(int, LPNMHDR header, BOOL&);
-    LRESULT OnDisplayInfo(int, LPNMHDR header, BOOL&);
-    LRESULT OnCacheHint(int, LPNMHDR, BOOL&);
-    LRESULT OnCategoryCacheHint(int, LPNMHDR, BOOL&);
+    static void InsetCell(RECT& cell, const wtl::DisplayScale& scale);
+    LRESULT OnListNotify(int, LPNMHDR header, BOOL& handled);
     void RequestCategoryPages();
     LRESULT OnLoadCategoryPages(UINT, WPARAM, LPARAM, BOOL&);
     void RequestVisible();
@@ -416,6 +404,7 @@ private:
     Navigation navigation;
     DockController dock;
     FrameLayout frameLayout;
+    wtl::DockSplitters<DockTree> splitters { this->frameLayout.tree, this->dock.drag };
     wtl::Frame frame;
     wtl::WindowZoom windowZoom;
     wtl::PaneHost sourcePane;

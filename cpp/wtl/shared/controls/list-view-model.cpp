@@ -3,13 +3,13 @@
 #include <algorithm>
 
 namespace wtl {
-    bool ListViewModel::Refresh(HWND list) const {
+    bool ListViewModel::Refresh(HWND list, RefreshMode mode) const {
         const auto style = GetWindowLongPtrW(list, GWL_STYLE);
         const int count = Count();
         if ((style & (LVS_TYPEMASK | LVS_OWNERDATA)) != (LVS_REPORT | LVS_OWNERDATA) || count < 0) {
             return false;
         }
-        return SendMessageW(list, LVM_SETITEMCOUNT, count, LVSICF_NOSCROLL) != FALSE;
+        return SendMessageW(list, LVM_SETITEMCOUNT, count, static_cast<LPARAM>(mode)) != FALSE;
     }
 
     LRESULT ListViewModel::Notify(NMHDR& notification, BOOL& handled) {
@@ -45,11 +45,34 @@ namespace wtl {
         }
     }
 
+    RECT ListViewModel::Row::Cell(int column) const {
+        /* LVIR_BOUNDS for column zero spans the whole row. the header
+        gives the exact edges for every column. */
+        RECT cell {};
+        if (!this->header || !Header_GetItemRect(this->header, column, &cell)) {
+            return {};
+        }
+        MapWindowPoints(this->header, this->window, reinterpret_cast<POINT*>(&cell), 2);
+        cell.top = this->bounds.top;
+        cell.bottom = this->bounds.bottom;
+        return cell;
+    }
+
     LRESULT ListViewModel::Paint(const NMLVCUSTOMDRAW& draw) const {
         const auto& item = draw.nmcd;
+        const HWND list = item.hdr.hwndFrom;
         if (item.dwDrawStage == CDDS_PREPAINT) {
             return ListView::BeginRowPaint(item.rc);
         }
+        if (item.dwDrawStage == CDDS_POSTPAINT) {
+            const int saved = SaveDC(item.hdc);
+            if (saved) {
+                DrawGutter(list, item.hdc);
+                RestoreDC(item.hdc, saved);
+            }
+            return CDRF_DODEFAULT;
+        }
+
         const bool after = item.dwDrawStage == CDDS_ITEMPOSTPAINT;
         if (!after && item.dwDrawStage != CDDS_ITEMPREPAINT) {
             return CDRF_DODEFAULT;
@@ -59,10 +82,19 @@ namespace wtl {
             return CDRF_DODEFAULT;
         }
 
-        const HWND list = item.hdr.hwndFrom;
+        /* a partial repaint can cover just one cell. keep the full row
+        geometry so text and selection stay put within the dirty region. */
         const int index = static_cast<int>(item.dwItemSpec);
+        RECT bounds {}, client {};
+        if (!ListView_GetItemRect(list, index, &bounds, LVIR_BOUNDS) || !GetClientRect(list, &client)) {
+            return CDRF_DODEFAULT;
+        }
+        bounds.left = client.left;
+        bounds.right = client.right;
+
         /* CDIS_SELECTED can also be set for unselected cells in themed lists. */
-        const Row row { item.hdc, item.rc, index, ListView_GetItemState(list, index, LVIS_SELECTED) != 0 };
+        const bool selected = ListView_GetItemState(list, index, LVIS_SELECTED) != 0;
+        const Row row { list, ListView_GetHeader(list), item.hdc, bounds, index, selected };
         if (!after) {
             const int saved = SaveDC(item.hdc);
             if (saved) {
@@ -75,24 +107,15 @@ namespace wtl {
             return this->columns.empty() ? CDRF_DODEFAULT : CDRF_NOTIFYPOSTPAINT;
         }
 
-        /* LVIR_BOUNDS for column zero spans the whole row. the header gives
-        the exact edges of every column, including after horizontal scrolling. */
-        HWND header = ListView_GetHeader(list);
         for (int column : this->columns) {
-            RECT bounds {};
-            if (!header || !Header_GetItemRect(header, column, &bounds)) {
-                continue;
-            }
-            MapWindowPoints(header, list, reinterpret_cast<POINT*>(&bounds), 2);
-            bounds.top = item.rc.top;
-            bounds.bottom = item.rc.bottom;
-            if (IsRectEmpty(&bounds) || !RectVisible(item.hdc, &bounds)) {
+            const RECT cell = row.Cell(column);
+            if (IsRectEmpty(&cell) || !RectVisible(item.hdc, &cell)) {
                 continue;
             }
             const int saved = SaveDC(item.hdc);
             if (saved) {
-                IntersectClipRect(item.hdc, bounds.left, bounds.top, bounds.right, bounds.bottom);
-                DrawCell(row, column, bounds);
+                IntersectClipRect(item.hdc, cell.left, cell.top, cell.right, cell.bottom);
+                DrawCell(row, column, cell);
                 RestoreDC(item.hdc, saved);
             }
         }

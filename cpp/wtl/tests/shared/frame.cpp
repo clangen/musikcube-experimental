@@ -137,7 +137,7 @@ namespace {
             assert(prints == 1 && Alpha(list) == 0 && Alpha(pane) == 0);
             wtl::ChildLayout layout(frame);
             assert(!layout.Resizing());
-            layout.Place(pane, 15, 5, 240, 60, true);
+            layout.Place(pane, 15, 5, 240, 60, wtl::Visibility::Visible);
             layout.Place(list, 15, 70, 240, 120);
             layout.Apply();
             assert(prints == 2 && Alpha(list) == 0 && Alpha(pane) == 0);

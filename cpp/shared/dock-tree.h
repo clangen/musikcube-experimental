@@ -129,7 +129,10 @@ namespace docking {
             const Rect& bounds = split->bounds;
             const int extent = split->horizontal ? bounds.right - bounds.left : bounds.bottom - bounds.top;
 
-            if (extent <= 0) {
+            /* returning to the starting point must preserve the saved ratio
+            even when a minimum pane size moved the visible divider. */
+            const int movement = split->horizontal ? delta.x : delta.y;
+            if (extent <= 0 || movement == 0) {
                 return false;
             }
 
@@ -142,7 +145,6 @@ namespace docking {
                 split->ratio = ExtentToRatio(actual, available);
             }
 
-            const int movement = split->horizontal ? delta.x : delta.y;
             const int adjustment = static_cast<int>(static_cast<long long>(movement) * RatioScale / extent);
             split->ratio = std::clamp(split->ratio + adjustment, MinimumRatio, MaximumRatio);
             return true;

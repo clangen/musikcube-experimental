@@ -85,7 +85,7 @@ std::optional<api::Track> TrackList::DisplayRow(size_t row) const {
         return track;
     }
 
-    return window->CachedTrack(row);
+    return this->window ? this->window->CachedTrack(row) : std::nullopt;
 }
 
 std::wstring TrackList::CellText(int index, int column, const std::optional<api::Track>& row) const {
@@ -104,7 +104,7 @@ std::wstring TrackList::CellText(int index, int column, const std::optional<api:
                     text = std::to_wstring(*number);
                 }
                 break;
-            case 1:
+            case TrackSortRows::TitleColumn:
                 text = wtl::Wide(row->Title());
                 break;
             case 2:
@@ -124,7 +124,7 @@ std::wstring TrackList::CellText(int index, int column, const std::optional<api:
                     text = buffer;
                 }
                 break;
-            case 6:
+            case TrackSortRows::RatingColumn:
                 if (auto rating = row->Rating()) {
                     for (int star = 0; star < 5; ++star) {
                         if (star) {
@@ -171,8 +171,12 @@ void TrackList::Install(api::Context& context, api::TrackList found, std::functi
     ShowWindowRows();
 }
 
+int TrackList::RowCount() const {
+    return this->window ? static_cast<int>(std::min<size_t>(this->window->Result().Size(), INT_MAX)) : 0;
+}
+
 void TrackList::ShowWindowRows() {
-    control.SetItemCountEx((int) std::min<size_t>(window->Result().Size(), INT_MAX), LVSICF_NOSCROLL);
+    this->control.SetItemCountEx(RowCount(), LVSICF_NOSCROLL);
 
     // Restore before LoadVisible chooses the first page of metadata.
     if (pendingPosition) {
