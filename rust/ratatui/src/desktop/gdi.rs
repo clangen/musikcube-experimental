@@ -14,7 +14,7 @@ use windows_sys::{
 };
 
 const GLASS_KEY: u32 = 0x0001_0203;
-const GLASS_TINT: u32 = 0x900e_0e_0b;
+const GLASS_TINT: u32 = 0x90_0e_0e_0b;
 
 #[derive(Default)]
 pub struct Renderer {

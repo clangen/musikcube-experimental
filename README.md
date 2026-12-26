@@ -1,51 +1,28 @@
-# musikcore bindings
+# musikcube experimental
 
 > **HERE BE DRAGONS.** The contents of this repository were largely generated
 > with the assistance of AI to demonstrate and test musikcube's C API.
 
-Language bindings and runnable examples for musikcore's public C API. The Rust
-API is experimental, with safe wrappers, raw interoperability, and native tests.
+This repository is for trying out new musikcube frontends and bindings.
+Projects may move into [musikcube](https://github.com/clangen/musikcube) as they mature.
 
-## Build bindings and examples
+- [Ratatui](rust/ratatui/) is an experimental terminal player with a Windows desktop mode.
+- [.NET](dotnet/) includes the [WinUI player](dotnet/example/).
+- [Swift](swift/) includes macOS and iOS examples.
 
-Run `node build.js` to stage the sibling `musikcube` SDK and build the Rust and
-.NET examples. To use an installed SDK, pass `--sdk <path>` or set `MUSIKCORE_SDK`.
-Build Swift separately for [macOS](#swift-on-macos) or [iOS](#swift-on-ios).
+## Local builds
 
-For individual builds, run `node rust/script/build.js` or `node dotnet/script/build.js`.
-Rust builds the sibling core by default. The .NET script defaults to `build/sdk`.
-WinUI requires Windows. The native AppKit and WinAPI players now live in
-the musikcube repository under `src/musikcube/`.
+With a sibling `../musikcube` checkout and its vendor libraries built, run
+`node build.js` to stage the SDK and build Ratatui and .NET. To reuse an
+installed SDK, pass `--sdk <path>` or set `MUSIKCORE_SDK`. Run
+`node rust/script/build.js` or `node dotnet/script/build.js` for one client.
+The Windows players launch from `bin/`. WinUI requires Windows.
 
-```text
-rust/
-  bindings/    musikcore library crate: generated C declarations and idiomatic safe APIs
-  egui/        musikcube egui application and its tests
-  ratatui/     musikcube terminal application and its tests
-  script/      native SDK staging
-  sdk/         ignored native headers, runtime, and plugins
-  build/       ignored Cargo output, fixtures, captures, and local profiles
-```
+Ratatui needs Rust and libclang. It uses the Rust bindings in musikcube
+through a pinned Cargo Git dependency. See [Ratatui setup](rust/ratatui/README.md)
+for development with a local checkout.
 
-The example depends on the sibling library through
-`musikcore = { path = "../bindings" }`. The bindings have no egui dependency.
-Both packages belong to one Cargo workspace and share its checked-in lockfile.
-
-## Native macOS setup
-
-Rust, Xcode Command Line Tools, Node.js, and a sibling `../musikcube` checkout
-with vendor libraries built are required. Test audio generation also uses ffmpeg.
-
-```sh
-cd rust
-node script/stage-musikcore-sdk.js
-cargo run --locked --release -p musikcube-egui
-```
-
-`MUSIKCUBE_SOURCE` selects a different core checkout for staging.
-`MUSIKCORE_SDK` selects another installed SDK when building Rust. The development
-executables embed the SDK runtime path, so rebuild after relocating that SDK.
-SDK and build output are ignored; they are recreated locally rather than committed.
+## Swift
 
 ### Swift on macOS
 
@@ -241,63 +218,3 @@ The `.ready` case carries a named snapshot. Times use `Duration`. Track IDs are
 library-scoped and display-only rows can have a nil ID. `Category` now aliases
 `TrackField`, so a switch over category keys needs a default case. The
 public C ABI is unchanged.
-
-## Native Windows x64 setup
-
-Use the x64 MSVC Rust toolchain, Visual Studio C++ build tools, and x64
-libclang for bindgen. In a Visual Studio Developer PowerShell, point
-`LIBCLANG_PATH` at the folder containing `libclang.dll` if bindgen cannot find it.
-
-From `rust/`, use a sibling `musikcube` checkout with its Windows vendor
-libraries built. The SDK build includes projectM and its presets.
-
-```powershell
-node script/build.js
-.\bin\musikcube-egui.exe
-```
-
-You can also set `MUSIKCORE_SDK` to an existing installed Windows SDK,
-such as `../dotnet/sdk`, containing `include/`, `lib/musikcore.lib`, and
-`bin/musikcore.dll` with the vendor DLLs and plugins. Pass its location to
-`--sdk` when using `archive-release.js`. Open the staged executable directly
-in Explorer; `script/build.js` places its runtime DLLs beside it in `bin/`.
-Set `APPDATA` to an isolated directory to test without using your normal
-library.
-
-For output-plugin iterations, close the staged app and run the following from
-`rust/`. This rebuilds just the selected output and copies its DLL to both the
-SDK and the staged release; use `directsoundout` or `nullout` in
-place of `wasapiout` as needed. Restage the full SDK and app when the core ABI
-or runtime dependencies change.
-
-```powershell
-.\script\Update-WindowsOutput.ps1 -Output wasapiout
-```
-
-For tests, point `MUSIKCORE_SDK` at the SDK and add its `bin` directory to
-`PATH`. With `sqlite3` also on `PATH`, run
-`cargo test --locked --release --workspace`.
-
-## Validation
-
-From `rust/`:
-
-```sh
-cargo test --locked --workspace
-node egui/tests/scripts/check.js
-cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-```
-
-The first command covers the binding contracts and an isolated native runtime,
-including real plugins, playback, and authenticated loopback remote queries. The script additionally indexes isolated tagged audio, exercises the
-SDK, runs a loopback server, and drives the example UI.
-
-See [the binding crate](rust/bindings/README.md) for the current API boundary and
-[the example](rust/egui/README.md) for application behavior and captures.
-The Windows check covers the workspace tests and packaged startup. The desktop
-UI automation workflow is described in the example README.
-
-Each language/runtime has its own directory containing bindings and runnable applications.
-See [binding guidance](AGENTS.md) and the [Rust API guide](rust/bindings/README.md).
-The [.NET guide](dotnet/README.md) covers the C# library, native SDK staging,
-and the [WinUI sample app](dotnet/example/README.md).

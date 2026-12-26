@@ -4,7 +4,7 @@ A terminal frontend for the musikcore 4.0 C ABI. It uses the Rust bindings and t
 
 ## Run from the workspace
 
-Stage a matching musikcore SDK as described in the [bindings README](../bindings/README.md). Set `MUSIKCORE_SDK` to the staged SDK root and make libclang available to bindgen.
+Run `node rust/script/stage-musikcore-sdk.js` from the repository root to stage a matching SDK. Set `MUSIKCORE_SDK` to the staged SDK root and make libclang available to bindgen.
 
 From the `rust` workspace on Windows:
 
@@ -23,11 +23,21 @@ cargo run --locked -p musikcube-ratatui
 
 Use a terminal with alternate screen support. The runtime normally supplies its own plugin directory. Set `MUSIKCORE_PLUGIN_DIR` to use a different directory containing compatible plugins.
 
+## Use a local Rust binding
+
+After Cargo has fetched the pinned musikcube revision, run this from `rust/` to
+test edits in a sibling checkout without changing `Cargo.lock`. Point
+`MUSIKCORE_SDK` at the matching SDK first.
+
+```sh
+cargo --config "paths = ['../../musikcube/bindings/rust']" run --locked
+```
+
 ## Stage a release build
 
 From the repository root, run `node rust/script/build.js --sdk build/sdk`.
 The shared `bin/` directory receives `musikcube-ratatui`
-(`musikcube-ratatui.exe` on Windows), the egui app, and their runtime files.
+(`musikcube-ratatui.exe` on Windows) and its runtime files.
 
 On Windows, launch `bin/musikcube-ratatui-desktop.exe` to try the experimental
 desktop window. It draws the fixed-width grid into a double-buffered GDI
@@ -102,7 +112,7 @@ is named `musikcube-ratatui-<pid>-<timestamp>.log` in the system temporary
 directory. Press the backtick key to find the exact path and read the latest output.
 ## Windows smoke test
 
-Build the native SDK with its ConPTY host and library seeder available. From the bindings checkout, run:
+Build the native SDK with its ConPTY host and library seeder available. From the experimental checkout, run:
 
 ```powershell
 node rust/ratatui/tests/ui/windows-smoke.cjs <musikcube-checkout> <native-build-dir> <staged-sdk> <ratatui-exe>

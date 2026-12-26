@@ -20,7 +20,7 @@ required-features = ["desktop"]
 
 [dependencies]
 crossterm = "0.29"
-musikcore = { path = "../bindings" }
+musikcore = { git = "https://github.com/clangen/musikcube.git", rev = "9bc709ca370346e5f53b613652fe9404a310ec81" }
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm", "layout-cache", "unstable-rendered-line-info"] }
 
 [target.'cfg(unix)'.dependencies]

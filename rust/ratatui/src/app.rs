@@ -26,7 +26,6 @@ impl View {
 
 #[derive(Clone, Copy)]
 pub enum Prompt {
-    Folder,
     NewPlaylist,
     SaveQueue,
     RenamePlaylist,
@@ -1967,14 +1966,6 @@ impl App {
 
     fn submit(&mut self, prompt: Prompt, value: &str) -> Result<()> {
         let value = value.trim();
-        match prompt {
-            Prompt::Folder if !value.is_empty() => {
-                self.indexer.add_path(value)?;
-                self.indexer.schedule(Scan::Local)?;
-                return self.settings.refresh(&self.context, &self.indexer);
-            }
-            _ => {}
-        }
         let context = &self.context;
         let Some(library) = self.library.as_ref() else {
             return Ok(());

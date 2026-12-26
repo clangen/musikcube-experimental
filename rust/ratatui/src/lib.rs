@@ -34,10 +34,8 @@ fn notify(sender: &SyncSender<Message>) {
 
 #[cfg(any(not(target_os = "windows"), test))]
 #[rustfmt::skip]
-#[path = "../../egui/runtime-layout.rs"]
+#[path = "../runtime-layout.rs"]
 mod runtime_layout;
-#[rustfmt::skip]
-#[path = "../../egui/src/runtime_paths.rs"]
 mod runtime_paths;
 
 fn run(

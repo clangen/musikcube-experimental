@@ -1,6 +1,6 @@
 #[cfg(unix)]
 #[rustfmt::skip]
-#[path = "../egui/runtime-layout.rs"]
+#[path = "runtime-layout.rs"]
 mod runtime_layout;
 
 fn main() {

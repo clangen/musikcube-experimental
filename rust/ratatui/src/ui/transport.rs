@@ -36,16 +36,12 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, app: &App, mouse: &mut Mouse) 
         }
         return;
     };
-    let even_second = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .is_ok_and(|elapsed| elapsed.as_secs().is_multiple_of(2));
     draw_controls(
         frame,
         area,
         playback_state,
         app.now_playing.as_ref(),
         app.settings.replay_gain_enabled(),
-        even_second,
         app.transport_focus,
         mouse,
     );
@@ -126,7 +122,6 @@ fn draw_controls(
     playback_state: PlaybackState,
     track: Option<&PlayingTrack>,
     replay_gain: bool,
-    even_second: bool,
     focus: Option<TransportFocus>,
     mouse: &mut Mouse,
 ) {
@@ -232,6 +227,9 @@ fn draw_controls(
     };
     let current = clock(position);
     let elapsed = take(&mut controls, current.len() as u16);
+    let even_second = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .is_ok_and(|elapsed| elapsed.as_secs().is_multiple_of(2));
     if playback_state.transport_state != PlaybackTransportState::Paused || !even_second {
         frame.render_widget(current.fg(seek_color), elapsed);
     }

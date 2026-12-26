@@ -14,9 +14,9 @@ strip symbols through Cargo rather than changing panic behavior or stripping
 exported symbols from the shared library. */
 function platformPlan(platform) {
     const plans = {
-        darwin: { name: 'macos', executable: 'musikcube-egui', library: 'libmusikcore.dylib', archive: '.tar.gz' },
-        linux: { name: 'linux', executable: 'musikcube-egui', library: 'libmusikcore.so', archive: '.tar.gz' },
-        win32: { name: 'windows', executable: 'musikcube-egui.exe', library: 'musikcore.dll', archive: '.zip' },
+        darwin: { name: 'macos', executable: 'musikcube-ratatui', library: 'libmusikcore.dylib', archive: '.tar.gz' },
+        linux: { name: 'linux', executable: 'musikcube-ratatui', library: 'libmusikcore.so', archive: '.tar.gz' },
+        win32: { name: 'windows', executable: 'musikcube-ratatui.exe', library: 'musikcore.dll', archive: '.zip' },
     };
     if (!plans[platform]) {
         throw new Error(`Unsupported packaging platform: ${platform}`);
@@ -80,7 +80,7 @@ function walk(directory) {
 
 function parseOptions(args) {
     const options = {
-        sdk: path.resolve(process.env.MUSIKCORE_SDK || path.join(workspace, 'sdk')),
+        sdk: path.resolve(process.env.MUSIKCORE_SDK || path.join(workspace, '../build/sdk')),
         output: path.join(workspace, 'build', 'dist'),
     };
     for (let index = 0; index < args.length; ++index) {
@@ -171,12 +171,11 @@ async function main(args) {
     }
 
     const metadata = JSON.parse(run(cargo, ['metadata', '--locked', '--no-deps', '--format-version=1']));
-    const egui = 'musikcube-egui';
-    const version = metadata.packages.find(package_ => package_.name === egui).version;
-    const name = `${egui}-${version}-${plan.name}-${process.arch}`;
-    const packages = options.stageBin ? [egui, 'musikcube-ratatui'] : [egui];
+    const ratatui = 'musikcube-ratatui';
+    const version = metadata.packages.find(package_ => package_.name === ratatui).version;
+    const name = `${ratatui}-${version}-${plan.name}-${process.arch}`;
     const desktop = options.stageBin && process.platform === 'win32';
-    const frontends = desktop ? [...packages, 'musikcube-ratatui-desktop'] : packages;
+    const frontends = desktop ? [ratatui, 'musikcube-ratatui-desktop'] : [ratatui];
     const stageRoot = path.join(workspace, 'build', 'package-stage');
     const stage = options.stageBin ? path.join(workspace, 'bin') : path.resolve(stageRoot, name);
     if (!options.stageBin && path.dirname(stage) !== stageRoot) {
@@ -192,7 +191,7 @@ async function main(args) {
     }
 
     console.log('Building stripped release frontend...');
-    const messages = run(cargo, ['build', '--locked', '--release', ...packages.flatMap(name => ['-p', name]),
+    const messages = run(cargo, ['build', '--locked', '--release', '-p', ratatui,
         ...(desktop ? ['--features', 'musikcube-ratatui/desktop'] : []),
         '--config', 'profile.release.strip="symbols"', '--message-format=json-render-diagnostics'], cargoEnv);
     const artifacts = messages.split('\n').filter(Boolean).map(line => JSON.parse(line))
@@ -204,7 +203,6 @@ async function main(args) {
     });
     fs.rmSync(stage, { recursive: true, force: true });
     fs.mkdirSync(stage, { recursive: true });
-    fs.copyFileSync(path.join(workspace, '../shared/themes/LICENSE'), path.join(stage, 'Fluent-Icons-LICENSE.txt'));
     const executables = sources.map(source => {
         const destination = path.join(stage, path.basename(source));
         fs.copyFileSync(source, destination);
@@ -261,10 +259,10 @@ async function main(args) {
         sdk: fs.existsSync(provenance) ? JSON.parse(fs.readFileSync(provenance, 'utf8')) : null,
     }, null, 2)}\n`);
     const launch = process.platform === 'win32'
-        ? 'Launch musikcube-egui.exe with the supplied DLLs and plugins/ beside it.\n'
-        : 'Launch musikcube-egui with musikcore/ beside the executable.\n';
+        ? 'Launch musikcube-ratatui.exe with the supplied DLLs and plugins/ beside it.\n'
+        : 'Launch musikcube-ratatui with musikcore/ beside the executable.\n';
     const prerequisites = linuxRuntime
-        ? `Linux requires glibc ${linuxRuntime.glibc} or newer, an X11 or Wayland session with OpenGL drivers, and system CA certificates for HTTPS.\n`
+        ? `Linux requires glibc ${linuxRuntime.glibc} or newer, a terminal and system CA certificates for HTTPS.\n`
         : process.platform === 'win32'
             ? 'Install the matching Microsoft Visual C++ Redistributable if VCRUNTIME140.dll is missing.\n'
             : '';

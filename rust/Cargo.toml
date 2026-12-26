@@ -1,4 +1,3 @@
 [workspace]
-members = ["bindings", "egui", "ratatui"]
-default-members = ["egui"]
+members = ["ratatui"]
 resolver = "3"
