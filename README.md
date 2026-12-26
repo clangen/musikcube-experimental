@@ -249,6 +249,38 @@ library-scoped and display-only rows can have a nil ID. `Category` now aliases
 `TrackField`, so a switch over category keys needs a default case. The
 public C ABI is unchanged.
 
+### macOS launcher
+
+To build the combined app, pass the extracted macOS terminal distribution
+from the matching musikcube build alongside the SDK. For example, with
+sibling checkouts and the default SDK on Apple Silicon, run
+
+```sh
+node cpp/script/build.js --standalone ../musikcube/dist/4.0.0/musikcube_4.0.0_macos_arm64
+open bin/launcher/musikcube.app
+```
+
+The launcher and both players share one bundled runtime. The SDK alone
+still builds the graphical app at `bin/musikcube.app`. The main musikcube
+release script builds both bundles automatically.
+
+Choose **Open in Terminal** or **Open desktop player**. The arrow beside
+the terminal opens a menu of installed terminals, including Terminal.app,
+Alacritty, Ghostty, iTerm2 and kitty. Choosing one saves it and updates the
+button without starting the player. **Remember my preference** skips the
+chooser on future launches. Hold Option while opening the app to clear this
+preference. The launcher will prompt every time until you check the box again,
+even if you close the chooser immediately. Your terminal and custom command
+settings are preserved. If the preferred terminal disappears, the chooser reopens.
+
+Choose **Custom…** to browse for an application or enter an executable path
+such as `~/bin/my-terminal`. Enter arguments separately, for example
+`start -- {musikcube}`. The launcher substitutes the bundled player’s full
+path for the standalone `{musikcube}` argument or appends it when omitted.
+Quotes group words and backslashes escape characters. Arguments go directly
+to the program, without shell expansion. iTerm2 may ask you to confirm
+opening the executable.
+
 ### AppKit settings
 
 Run `node cpp/script/build.js` from the repository root to stage

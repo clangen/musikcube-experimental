@@ -8,35 +8,7 @@ const example = join(workspace, 'wtl');
 
 try {
     if (process.platform === 'darwin') {
-        const root = resolve(workspace, '..');
-        const sdk = sdkFromArgs(process.argv.slice(2), join(root, 'build/sdk'));
-        const source = join(workspace, 'appkit');
-        const build = join(root, 'build/appkit');
-        const out = join(root, 'bin');
-        const name = 'musikcube-appkit';
-        const app = join(out, 'musikcube.app');
-        const contents = join(app, 'Contents');
-        const runtime = join(sdk, 'share/musikcube');
-        run('cmake', ['-S', source, '-B', build, '-DCMAKE_BUILD_TYPE=Release', '-DMUSIKCORE_SDK=' + sdk], root);
-        run('cmake', ['--build', build, '--config', 'Release', '--parallel'], root);
-        for (const dest of [join(out, 'musikcore'), join(contents, 'Resources/musikcore')]) {
-            run('cmake', ['-E', 'copy_directory', runtime, dest], root);
-        }
-        run('cmake', ['-E', 'make_directory', join(contents, 'MacOS')], root);
-        const executable = join(out, name);
-        run('strip', ['-o', executable, join(build, name)], root);
-        run('codesign', ['--force', '--sign', '-', executable], root);
-        copyFileSync(executable, join(contents, 'MacOS', 'musikcube'));
-        const standalone = join(out, 'resources');
-        const bundled = join(contents, 'Resources');
-        cpSync(join(example, 'themes'), join(standalone, 'wtl/themes'), { recursive: true });
-        cpSync(join(example, 'themes'), join(bundled, 'themes'), { recursive: true });
-        for (const resources of [standalone, bundled]) {
-            copyFileSync(join(build, 'resources/musikcube.icns'), join(resources, 'musikcube.icns'));
-        }
-        copyFileSync(join(source, 'Info.plist'), join(contents, 'Info.plist'));
-        run('codesign', ['--force', '--sign', '-', app], root);
-        console.log('Staged ' + executable + ' and ' + app);
+        require('./build-appkit')(process.argv.slice(2));
     } else if (process.platform !== 'win32') {
         console.log('WTL sample requires Windows; skipping.');
     } else {

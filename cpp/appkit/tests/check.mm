@@ -1,6 +1,8 @@
 #import <Carbon/Carbon.h>
 #import <QuartzCore/QuartzCore.h>
 #import "Browser.h"
+#import "LauncherPreferences.h"
+#import "TerminalArguments.h"
 #include "tests/fixture.h"
 #include <cstdio>
 #include <cstdlib>
@@ -2535,8 +2537,41 @@ static void checkConnections(TestBrowser *test, bool interactive) {
     checkTabPaging(app);
 }
 
+static void checkLauncherOverride() {
+    NSString *suite = [@"io.musikcube.launcher.test." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [defaults setObject:@"terminal" forKey:@"PreferredInterface"];
+    [defaults setObject:@"custom" forKey:@"PreferredTerminal"];
+    check([AutomaticInterfaceForLaunch(defaults, 0) isEqual:@"terminal"], "a saved interface starts automatically");
+    check(!AutomaticInterfaceForLaunch(defaults, NSEventModifierFlagOption), "Option opens the chooser");
+
+    /* close the chooser without launching a player, then start normally. */
+    NSUserDefaults *next = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    BOOL prompts = !AutomaticInterfaceForLaunch(next, 0);
+    BOOL keptTerminal = [[next stringForKey:@"PreferredTerminal"] isEqual:@"custom"];
+    [defaults removePersistentDomainForName:suite];
+    check(prompts, "closing the Option chooser must leave automatic launch off");
+    check(keptTerminal, "resetting automatic launch keeps the preferred terminal");
+}
+
+static void checkTerminalArguments() {
+    NSString *player = @"/Music & Video/Lee's copy/musikcube";
+    check([TerminalArguments(@"start --", player) isEqual:@[ @"start", @"--", player ]],
+          "append the player as one argument even when the path contains spaces");
+    check([TerminalArguments(@"-t 'My music' -e {musikcube} --end", player)
+              isEqual:@[ @"-t", @"My music", @"-e", player, @"--end" ]],
+          "a placeholder can precede emulator-specific trailing options");
+    check([TerminalArguments(@"--title=\"A B\" '' a\\ b $HOME", player)
+              isEqual:@[ @"--title=A B", @"", @"a b", @"$HOME", player ]],
+          "preserve empty arguments, escapes and literal shell syntax");
+    check(!TerminalArguments(@"'unfinished", player) && !TerminalArguments(@"-e\\", player),
+          "reject incomplete quoting before launching the command");
+}
+
 + (int)checkApplication:(const char *)fixture {
     @autoreleasepool {
+        checkLauncherOverride();
+        checkTerminalArguments();
         const bool restoreRemote = std::string_view(fixture) == "--restore-remote";
         const bool restoreLocal = std::string_view(fixture) == "--restore-local";
         mouseEvents = [NSMutableArray array];

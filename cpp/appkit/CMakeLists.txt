@@ -22,6 +22,10 @@ add_custom_command(OUTPUT "${app_icon}"
     DEPENDS appkit-icon-render ${icon_sources} "${CMAKE_CURRENT_LIST_FILE}" VERBATIM)
 add_custom_target(appkit-icon DEPENDS "${app_icon}")
 
+add_executable(musikcube-launcher Launcher.mm)
+target_compile_options(musikcube-launcher PRIVATE -fobjc-arc)
+target_link_libraries(musikcube-launcher PRIVATE "-framework AppKit")
+
 include(CTest)
 add_subdirectory(../shared/smart-playlists smart-playlists)
 set(appkit_sources
