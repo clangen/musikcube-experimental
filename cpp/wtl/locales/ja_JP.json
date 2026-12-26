@@ -19,6 +19,7 @@
     "layout": "レイアウト",
     "appearance": "外観",
     "flip_transport_controls": "再生コントロールを右側に配置",
+    "peak_meter_colors": "ピークメーターの配色",
     "use_windows_setting": "Windows の設定に従う",
     "light": "ライト",
     "dark": "ダーク",

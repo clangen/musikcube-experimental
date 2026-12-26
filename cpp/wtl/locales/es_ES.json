@@ -19,6 +19,7 @@
     "layout": "Diseño",
     "appearance": "Apariencia",
     "flip_transport_controls": "Cambiar de lado los controles de reproducción",
+    "peak_meter_colors": "Colores del medidor de picos",
     "use_windows_setting": "Usar ajuste de Windows",
     "light": "Claro",
     "dark": "Oscuro",

@@ -19,6 +19,7 @@
     "layout": "Расположение",
     "appearance": "Оформление",
     "flip_transport_controls": "Переместить кнопки воспроизведения вправо",
+    "peak_meter_colors": "Цвета пикового индикатора",
     "use_windows_setting": "Как в Windows",
     "light": "Светлая",
     "dark": "Тёмная",

@@ -19,6 +19,7 @@
     "layout": "Rozložení",
     "appearance": "Vzhled",
     "flip_transport_controls": "Prohodit strany ovládání přehrávání",
+    "peak_meter_colors": "Barvy indikátoru špiček",
     "use_windows_setting": "Použít nastavení Windows",
     "light": "Světlý",
     "dark": "Tmavý",

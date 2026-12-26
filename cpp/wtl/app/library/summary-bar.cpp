@@ -1,7 +1,36 @@
 #include "summary-bar.h"
 #include "shared/theme/theme.h"
 #include "app/playback/spectrum.h"
+#include "app/settings/theme-settings.h"
 #include "shared/drawing/panel.h"
+#include "shared/drawing/rounded.h"
+
+namespace {
+    void DrawCaptionBackground(HWND window, HDC dc, RECT bounds, const wchar_t* caption, COLORREF color) {
+        SIZE text {};
+        if (!GetTextExtentPoint32W(dc, caption, lstrlenW(caption), &text) || !text.cx) {
+            return;
+        }
+
+        /* keep the backing steady under the entire readout and fade only
+        the edges. a long caption can extend past both sides of the bar. */
+        const float scale = GetDpiForWindow(window) / float(USER_DEFAULT_SCREEN_DPI);
+        const float center = (bounds.left + bounds.right) * 0.5f;
+        const float padding = 4 * scale;
+        const float feather = 96 * scale;
+        const float halfWidth = text.cx * 0.5f + padding + feather;
+        const float fade = feather / (2 * halfWidth);
+        const BYTE opacity = wtl::Theme::IsDark() ? 152 : 232;
+        Gdiplus::LinearGradientBrush background(Gdiplus::PointF(center - halfWidth, 0),
+            Gdiplus::PointF(center + halfWidth, 0), wtl::Tint(color, 0), wtl::Tint(color, opacity));
+        const float weights[] { 0, 1, 1, 0 };
+        const float positions[] { 0, fade, 1 - fade, 1 };
+        background.SetBlend(weights, positions, 4);
+        Gdiplus::Graphics graphics(dc);
+        graphics.FillRectangle(
+            &background, center - halfWidth, float(bounds.top), 2 * halfWidth, float(bounds.bottom - bounds.top));
+    }
+}
 
 void DrawSummaryBar(
     HWND window, HDC target, RECT bounds, HFONT font, const wchar_t* caption, const Spectrum* spectrum) {
@@ -12,19 +41,34 @@ void DrawSummaryBar(
         return;
     }
 
-    wtl::PaintPanel(window, target, bounds, [&](HDC dc) {
-        SelectObject(dc, font);
-        RECT frame = bounds;
-        wtl::FillPanel(window, dc, frame, wtl::Theme::Current().background);
+    using DrawMode = Spectrum::DrawMode;
+    const auto mode = spectrum && PeakMeterColorsEnabled() ? DrawMode::Colored : DrawMode::Monochrome;
 
-        if (spectrum) {
-            spectrum->Draw(window, dc, frame);
-        }
+    /* match the sidebar headings even when light acrylic is enabled. */
+    const bool lightMeter = mode == DrawMode::Colored && !wtl::Theme::IsDark();
+    const auto& palette = wtl::Theme::Current();
+    const auto background = lightMeter ? wtl::PanelBrush(palette.panel) : wtl::PanelBrush(window, palette.background);
 
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, wtl::Theme::Current().foreground);
-        wtl::DrawPanelText(window, dc, caption, -1, frame, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    });
+    wtl::PaintPanel(
+        window, target, bounds,
+        [&](HDC dc) {
+            SelectObject(dc, font);
+            RECT frame = bounds;
+            background.Fill(dc, frame);
+
+            if (spectrum) {
+                const bool drawn = spectrum->Draw(window, dc, frame, mode);
+                if (drawn && mode == DrawMode::Colored) {
+                    DrawCaptionBackground(window, dc, frame, caption, lightMeter ? palette.panel : palette.background);
+                }
+            }
+
+            SetBkMode(dc, TRANSPARENT);
+            SetTextColor(dc, palette.foreground);
+            wtl::DrawPanelText(
+                window, dc, caption, -1, frame, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        },
+        lightMeter);
 }
 
 namespace {

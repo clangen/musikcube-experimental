@@ -99,6 +99,10 @@ LRESULT MainWindow::OnAppearance(WORD, WORD id, HWND, BOOL&) {
         saved = SetTransportControlsFlipped(!TransportControlsFlipped());
         Relayout();
     }
+    else if (id == IDM_PEAK_METER_COLORS) {
+        saved = SetPeakMeterColorsEnabled(!PeakMeterColorsEnabled());
+        status.Invalidate(FALSE);
+    }
     else {
         saved = id == IDM_ACRYLIC ? SetAcrylicEnabled(!AcrylicEnabled())
                                   : SetApplicationTheme(static_cast<wtl::Theme::Mode>(id - IDM_THEME_SYSTEM));

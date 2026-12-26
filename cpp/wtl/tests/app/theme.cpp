@@ -48,6 +48,10 @@ int wmain() {
         return 1;
     }
 
+    if (PeakMeterColorsEnabled() || !SetPeakMeterColorsEnabled(true) || !PeakMeterColorsEnabled()) {
+        return 1;
+    }
+
     if (!SetApplicationTheme(wtl::Theme::Mode::Light)) {
         return 1;
     }
@@ -90,6 +94,10 @@ int wmain() {
         return 1;
     }
 
+    if (!PeakMeterColorsEnabled() || !settings.GetBool("WtlPeakMeterColors") || !SetPeakMeterColorsEnabled(false)) {
+        return 1;
+    }
+
     if (!SetApplicationTheme(wtl::Theme::Mode::GruvboxDarkMedium)) {
         return 1;
     }
@@ -106,7 +114,9 @@ int wmain() {
 
     InitializeTheme();
 
-    if (wtl::Theme::GetMode() != wtl::Theme::Mode::GruvboxDarkMedium) {
+    if (wtl::Theme::GetMode() != wtl::Theme::Mode::GruvboxDarkMedium || PeakMeterColorsEnabled() ||
+        settings.GetBool("WtlPeakMeterColors", true))
+    {
         return 1;
     }
 

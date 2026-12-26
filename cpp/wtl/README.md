@@ -44,6 +44,8 @@ Local and streaming tabs share the local queue. A tab with **Control playback on
 
 Playback controls start on the left, with the artwork beside them. Turn on **Settings → Appearance → Flip transport controls** to put the controls on the right and the artwork on the far left. The app remembers your choice.
 
+Turn on **Settings → Appearance → Peak meter colors** to show green, yellow, orange and red bars in the status area. The bars fade behind the track count and duration to keep them readable. A faint grid stays visible when playback stops.
+
 After Stop, Play starts at the top of the current track list. After Pause, it resumes the current track. Double-click a track or press Enter to play the selected row.
 
 On Windows 11 22H2 or later, **Settings → Appearance → Acrylic background** adds a translucent backdrop to the main window. Library lists and their headings stay opaque. Floating windows keep their solid backgrounds. The setting is available when Windows transparency effects are on and high contrast is off.

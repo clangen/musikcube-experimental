@@ -25,6 +25,8 @@ namespace wtl {
     // preserve the contrast between the two colors over the same backdrop.
     class PanelBrush {
     public:
+        explicit PanelBrush(COLORREF color)
+        : color(color) {}
         PanelBrush(HWND window, COLORREF color, COLORREF base = CLR_INVALID);
         void Fill(HDC dc, const RECT& bounds) const;
 

@@ -5,8 +5,10 @@ namespace {
     constexpr auto ThemeKey = "WtlTheme";
     constexpr auto AcrylicKey = "WtlAcrylic";
     constexpr auto FlipTransportControlsKey = "WtlFlipTransportControls";
+    constexpr auto PeakMeterColorsKey = "WtlPeakMeterColors";
     bool acrylicEnabled = true;
     bool transportControlsFlipped = false;
+    bool peakMeterColorsEnabled = false;
     namespace api = musik::core::api;
 
     bool SaveAppearance(const mc_setting_entry& setting) {
@@ -37,6 +39,7 @@ void InitializeTheme() {
         saved = settings.GetInt(ThemeKey, 0);
         acrylicEnabled = settings.GetBool(AcrylicKey, true);
         transportControlsFlipped = settings.GetBool(FlipTransportControlsKey, false);
+        peakMeterColorsEnabled = settings.GetBool(PeakMeterColorsKey, false);
     }
     catch (const api::Error&) {
         // Use the system theme if the settings store is unavailable.
@@ -81,4 +84,13 @@ bool TransportControlsFlipped() {
 bool SetTransportControlsFlipped(bool enabled) {
     transportControlsFlipped = enabled;
     return SaveAppearance(api::Setting(FlipTransportControlsKey, enabled));
+}
+
+bool PeakMeterColorsEnabled() {
+    return peakMeterColorsEnabled;
+}
+
+bool SetPeakMeterColorsEnabled(bool enabled) {
+    peakMeterColorsEnabled = enabled;
+    return SaveAppearance(api::Setting(PeakMeterColorsKey, enabled));
 }

@@ -19,6 +19,7 @@
     "layout": "Layout",
     "appearance": "Darstellung",
     "flip_transport_controls": "Wiedergabesteuerung rechts anzeigen",
+    "peak_meter_colors": "Farben wie beim Pegelmesser",
     "use_windows_setting": "Windows-Einstellung",
     "light": "Hell",
     "dark": "Dunkel",

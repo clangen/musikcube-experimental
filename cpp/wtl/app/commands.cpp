@@ -107,6 +107,8 @@ LRESULT MainWindow::OnTools(WORD, WORD id, HWND, BOOL&) {
             }
             AppendMenuW(appearance, MF_STRING | (TransportControlsFlipped() ? MF_CHECKED : 0),
                 IDM_FLIP_TRANSPORT_CONTROLS, Localize(L"flip_transport_controls").c_str());
+            AppendMenuW(appearance, MF_STRING | (PeakMeterColorsEnabled() ? MF_CHECKED : 0), IDM_PEAK_METER_COLORS,
+                Localize(L"peak_meter_colors").c_str());
             AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(appearance), Localize(L"appearance").c_str());
             HMENU languages = CreatePopupMenu();
             availableLocales = api::ReadLocales();

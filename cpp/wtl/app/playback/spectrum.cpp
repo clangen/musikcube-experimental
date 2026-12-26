@@ -1,15 +1,24 @@
 #include "spectrum.h"
 #include "shared/theme/theme.h"
 #include "shared/drawing/panel.h"
+#include "shared/drawing/rounded.h"
 #include <musikcore/visualizer.h>
 #include <algorithm>
 #include <cmath>
+
+namespace {
+    constexpr int Rows = 8;
+
+    int BandCount(int logicalWidth) {
+        return std::clamp(logicalWidth / 12, 8, 64);
+    }
+}
 
 bool Spectrum::Update(const mc_context* context, int logicalWidth, bool playing) {
     auto now = std::chrono::steady_clock::now();
     float elapsed = std::chrono::duration<float>(now - last).count();
     last = now;
-    int count = std::clamp(logicalWidth / 12, 8, 64);
+    const int count = BandCount(logicalWidth);
     levels.resize(count);
     float bins[MC_VISUALIZER_SPECTRUM_BINS] {};
     uint32_t rate = 0;
@@ -50,41 +59,81 @@ bool Spectrum::Update(const mc_context* context, int logicalWidth, bool playing)
     return active;
 }
 
-void Spectrum::Draw(HWND window, HDC dc, RECT rect) const {
-    const auto isActive = [](float level) {
-        return level > 0.f;
-    };
+namespace {
+    void DrawPeakMeter(HDC dc, RECT bounds, int bands, const std::vector<float>& levels) {
+        const int width = bounds.right - bounds.left;
+        const int height = bounds.bottom - bounds.top - 2;
+        const bool dark = wtl::Theme::IsDark();
+        const COLORREF green = dark ? RGB(57, 210, 114) : RGB(50, 157, 110);
+        const COLORREF yellow = dark ? RGB(255, 207, 54) : RGB(209, 159, 36);
+        const COLORREF orange = dark ? RGB(255, 145, 40) : RGB(221, 120, 47);
+        const COLORREF red = dark ? RGB(255, 86, 76) : RGB(209, 76, 66);
+        const COLORREF colors[Rows] { green, green, green, yellow, orange, orange, red, red };
+        Gdiplus::Graphics graphics(dc);
+        Gdiplus::SolidBrush brush(Gdiplus::Color::Transparent);
 
-    if (std::none_of(this->levels.begin(), this->levels.end(), isActive)) {
-        return;
+        auto edge = [&](int row) {
+            return bounds.bottom - 1 - row * height / Rows;
+        };
+
+        for (int band = 0; band < bands; ++band) {
+            const int left = bounds.left + band * width / bands;
+            const int right = bounds.left + (band + 1) * width / bands - 2;
+            const float level = band < static_cast<int>(levels.size()) ? levels[band] : 0.f;
+            const int lit = static_cast<int>(std::ceil(level * Rows));
+
+            for (int row = 0; row < Rows; ++row) {
+                const int top = edge(row + 1);
+                const int bottom = edge(row) - (row == 0 ? 0 : 1);
+                brush.SetColor(wtl::Tint(colors[row], row < lit ? 255 : 33));
+                graphics.FillRectangle(&brush, left, top, right - left, bottom - top);
+            }
+        }
+    }
+}
+
+bool Spectrum::Draw(HWND window, HDC dc, RECT rect, DrawMode mode) const {
+    const bool active = std::any_of(this->levels.begin(), this->levels.end(), [](float level) {
+        return level > 0.f;
+    });
+
+    if (!active && mode == DrawMode::Monochrome) {
+        return false;
     }
 
-    const int bands = int(levels.size());
-    const int width = rect.right - rect.left, height = rect.bottom - rect.top - 2;
+    /* the spectrum timer sleeps before playback and after the bars decay.
+    size the idle grid from the current window, even after a resize. */
+    const int width = rect.right - rect.left;
+    const int height = rect.bottom - rect.top - 2;
+    const int bands = active ? static_cast<int>(this->levels.size())
+                             : BandCount(MulDiv(width, USER_DEFAULT_SCREEN_DPI, GetDpiForWindow(window)));
 
-    // The caption is composited over the LEDs. A GDI fill would clear
-    // their alpha before Windows blends the edges of the letters.
+    if (width < 3 * bands || height < Rows) {
+        return false;
+    }
+
+    if (mode == DrawMode::Colored) {
+        DrawPeakMeter(dc, rect, bands, this->levels);
+        return true;
+    }
+
+    /* preserve alpha on acrylic so Windows can blend the caption into the bars. */
     const auto& palette = wtl::Theme::Current();
     const wtl::PanelBrush brush(window, palette.graphBackground, palette.background);
-
-    // Paint each band once, then cut the horizontal gaps across all bands.
-    // This keeps the number of acrylic fills small even at full volume.
-    constexpr int rows = 8;
     for (int band = 0; band < bands; ++band) {
-        const int lit = static_cast<int>(std::ceil(levels[band] * rows));
-        if (!lit) {
-            continue;
-        }
-        const RECT bar { rect.left + band * width / bands, rect.bottom - 1 - lit * height / rows,
+        const int lit = static_cast<int>(std::ceil(this->levels[band] * Rows));
+        const RECT bar { rect.left + band * width / bands, rect.bottom - 1 - lit * height / Rows,
             rect.left + (band + 1) * width / bands - 2, rect.bottom - 2 };
         if (!IsRectEmpty(&bar)) {
             brush.Fill(dc, bar);
         }
     }
 
+    /* cut all bands at once to keep the number of acrylic fills small. */
     const wtl::PanelBrush background(window, palette.background);
-    for (int row = 1; row < rows; ++row) {
-        const int y = rect.bottom - 2 - row * height / rows;
+    for (int row = 1; row < Rows; ++row) {
+        const int y = rect.bottom - 2 - row * height / Rows;
         background.Fill(dc, { rect.left, y, rect.right, y + 1 });
     }
+    return true;
 }

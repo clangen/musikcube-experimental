@@ -19,6 +19,7 @@
     "layout": "Disposizione",
     "appearance": "Aspetto",
     "flip_transport_controls": "Sposta i controlli di riproduzione a destra",
+    "peak_meter_colors": "Colori dell’indicatore di picco",
     "use_windows_setting": "Usa impostazione Windows",
     "light": "Chiaro",
     "dark": "Scuro",

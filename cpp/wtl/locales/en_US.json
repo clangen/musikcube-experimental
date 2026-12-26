@@ -20,6 +20,7 @@
     "appearance": "Appearance",
     "acrylic_panels": "Acrylic background",
     "flip_transport_controls": "Flip transport controls",
+    "peak_meter_colors": "Peak meter colors",
     "theme_save_failed": "Could not save this appearance setting. This choice applies until you close musikcube.",
     "use_windows_setting": "Use Windows setting",
     "light": "Light",

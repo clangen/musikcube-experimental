@@ -8,3 +8,5 @@ bool AcrylicEnabled();
 bool SetAcrylicEnabled(bool enabled);
 bool TransportControlsFlipped();
 bool SetTransportControlsFlipped(bool enabled);
+bool PeakMeterColorsEnabled();
+bool SetPeakMeterColorsEnabled(bool enabled);

@@ -6,8 +6,10 @@
 
 class Spectrum {
 public:
+    enum class DrawMode { Monochrome, Colored };
+
     bool Update(const mc_context* context, int logicalWidth, bool playing);
-    void Draw(HWND window, HDC dc, RECT rect) const;
+    bool Draw(HWND window, HDC dc, RECT rect, DrawMode mode) const;
 
 private:
     std::vector<float> levels;

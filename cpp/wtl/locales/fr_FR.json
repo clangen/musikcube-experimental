@@ -19,6 +19,7 @@
     "layout": "Disposition",
     "appearance": "Apparence",
     "flip_transport_controls": "Changer de côté les commandes de lecture",
+    "peak_meter_colors": "Couleurs du crête-mètre",
     "use_windows_setting": "Suivre Windows",
     "light": "Clair",
     "dark": "Sombre",
