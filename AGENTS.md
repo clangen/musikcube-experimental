@@ -1,5 +1,14 @@
 # Binding guidance
 
+## Code style
+
+For style choices a formatter cannot enforce, follow the [musikcube formatting rules](https://github.com/clangen/musikcube/blob/clangen/4.0.0/AGENTS.md#formatting) and the [implementation guidance](https://github.com/clangen/musikcube/blob/clangen/4.0.0/AGENTS.md#implementation) on comments, names and readability. When the repositories are checked out side by side, read `../musikcube/AGENTS.md`. Apply the rules that fit the language and preserve the binding's native idioms.
+
+- Write short, lowercase `/* ... */` comments explaining why the code needs a particular step. Keep wrapped lines aligned with the opening `/*`. Preserve identifier spelling and write function names with parentheses in backticks, such as `Measure()`. Use native comment syntax where block comments are unavailable. Follow the upstream Doxygen guidance for public SDK documentation.
+- In C++, name every enum, group declarations by role and qualify the current object's data members with `this->` in implementation files. Review these details after running clang-format.
+
+## Binding conventions
+
 - **The most important rule of binding API design is to make the API easy to use correctly and hard to use incorrectly.** Aim for a pit of success, where the most natural call is also the correct and safe one. Use types, named operations, and validation to prevent mistakes with identifiers, units, options, ownership, and lifetimes. Keep necessary flexibility, such as custom metadata keys, behind explicit opt-ins. Review how callers could misuse every new public API and test meaningful safeguards. [Scott Meyers on interface design](https://www.oreilly.com/library/view/97-things-every/9780596809515/ch55.html) · [Rico Mariani on the pit of success](https://ricomariani.medium.com/the-pit-of-success-cfefc6cb64c8)
 - Give each language or runtime its own top-level directory, with `bindings/` for the reusable package and `example/` for a runnable consumer. Keep shared repository guidance here and language-specific guidance within that language directory.
 - Design each language binding for its callers. Follow the language's naming, ownership, error handling, documentation, and package conventions rather than translating the C API literally.
