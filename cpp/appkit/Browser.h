@@ -11,7 +11,7 @@
 
 namespace api = musik::core::api;
 
-namespace carbon {
+namespace appkit {
 NSDictionary *Preferences();
 NSString *NewConnectionID();
 void SetPreference(NSString *key, id value);
@@ -59,7 +59,7 @@ struct ControlStyle {
     ~ControlStyle() = default;
 };
 
-} // namespace carbon
+} // namespace appkit
 
 inline NSString *Text(std::string_view value) {
     return [[NSString alloc] initWithBytes:value.data() length:value.size() encoding:NSUTF8StringEncoding]
@@ -71,7 +71,7 @@ inline NSString *Time(double seconds) {
     return [NSString stringWithFormat:@"%ld:%02ld", n / secondsPerMinute, n % secondsPerMinute];
 }
 
-#ifdef CARBON_TEST
+#ifdef APPKIT_TEST
 bool PrepareBackgroundWindow(NSWindow *window);
 #endif
 
@@ -81,7 +81,7 @@ inline bool AnimateWindow(NSWindow *window) {
 }
 
 inline void ShowWindow(NSWindow *window) {
-#ifdef CARBON_TEST
+#ifdef APPKIT_TEST
     if (PrepareBackgroundWindow(window)) {
         [window orderBack:nil];
         return;
@@ -96,13 +96,13 @@ NSTextField *SettingsLabel(NSString *title);
 NSGridView *SettingsGrid(NSArray *rows);
 void FitSettingsPanel(NSView *view, NSWindow *parent);
 
-NSArray<NSString *> *CarbonThemes();
-NSInteger CarbonThemeIndex();
-void ApplyCarbonTheme(NSInteger index);
-BOOL CarbonSupportsGlass();
-BOOL CarbonLiquidGlass();
-NSColor *CarbonTint();
-void SetCarbonTint(NSColor *color);
+NSArray<NSString *> *AppKitThemes();
+NSInteger AppKitThemeIndex();
+void ApplyAppKitTheme(NSInteger index);
+BOOL AppKitSupportsGlass();
+BOOL AppKitLiquidGlass();
+NSColor *AppKitTint();
+void SetAppKitTint(NSColor *color);
 NSColor *ThemeColor(NSString *key);
 NSVisualEffectView *GlassBackdrop(NSRect frame, NSString *colorKey);
 enum class ListHeader { Category, Track };
@@ -153,7 +153,7 @@ struct LibraryView {
     int64_t savedPlaylist = 0;
     bool savedNested = false;
     TableScrollPosition sources;
-    std::array<TableScrollPosition, carbon::categoryCount> categories;
+    std::array<TableScrollPosition, appkit::categoryCount> categories;
     TableScrollPosition tracks;
 };
 
@@ -230,7 +230,7 @@ struct TrackRow {
     mc_library_capabilities libraryCapabilities;
     bool revealSavedPlaylist;
     bool nestedPlaylist, restoringView;
-    std::array<Category, carbon::categoryCount> categoryStates;
+    std::array<Category, appkit::categoryCount> categoryStates;
     std::vector<SourcePaneRow> sourcePaneRows;
     std::vector<api::PlaylistEntry> playlists;
     std::vector<api::SourceEntry> sources;

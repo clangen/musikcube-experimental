@@ -130,7 +130,7 @@ void identify(NSControl *view, NSString *identifier, NSString *name) {
         for (NSControl *control in
              @[ negate, field, test, input, rating, date, chooseDate, add, group, remove, unit, caption ]) {
             control.controlSize = NSControlSizeSmall;
-            control.font = [NSFont systemFontOfSize:carbon::bodyFontSize];
+            control.font = [NSFont systemFontOfSize:appkit::bodyFontSize];
             if (control != input && control != unit && control != caption) {
                 control.target = self;
                 control.action = @selector(change:);
@@ -275,7 +275,7 @@ void identify(NSControl *view, NSString *identifier, NSString *name) {
     } else if (spec->operand == MC_OPERAND_UTC_SECONDS) {
         if (number && *number >= firstPickerSecond && *number <= lastPickerSecond) {
             date.dateValue = [NSDate dateWithTimeIntervalSince1970:*number];
-            show(date, x, width, carbon::ruleFieldHeight);
+            show(date, x, width, appkit::ruleFieldHeight);
         } else if (!number) {
             show(chooseDate, x, chooseDate.intrinsicContentSize.width);
         } else {
@@ -294,7 +294,7 @@ void identify(NSControl *view, NSString *identifier, NSString *name) {
         }
         input.accessibilityLabel = units.length ? units : @"Value";
         input.placeholderString = spec->operand == MC_OPERAND_TEXT ? @"Text" : @"Number";
-        show(input, x, width, carbon::ruleFieldHeight);
+        show(input, x, width, appkit::ruleFieldHeight);
     }
 }
 

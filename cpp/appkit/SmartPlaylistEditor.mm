@@ -9,7 +9,7 @@ constexpr CGFloat sheetHeight = 412;
 constexpr CGFloat sheetMargin = 16;
 constexpr CGFloat formTop = 16;
 constexpr CGFloat rowStep = 31;
-constexpr CGFloat nameY = sheetHeight - formTop - carbon::ruleFieldHeight;
+constexpr CGFloat nameY = sheetHeight - formTop - appkit::ruleFieldHeight;
 constexpr CGFloat orderY = nameY - rowStep;
 constexpr CGFloat labelX = 12;
 constexpr CGFloat labelWidth = 62;
@@ -22,7 +22,7 @@ constexpr CGFloat ownerLabelX = nameX + nameWidth + labelX;
 constexpr CGFloat ownerX = ownerLabelX + labelWidth + labelGap;
 constexpr CGFloat popupInset = 3;
 constexpr CGFloat popupHeight = 23;
-constexpr CGFloat popupOffset = (popupHeight - carbon::ruleFieldHeight) / 2;
+constexpr CGFloat popupOffset = (popupHeight - appkit::ruleFieldHeight) / 2;
 constexpr CGFloat limitX = ownerX + 82;
 constexpr CGFloat limitWidth = 90;
 constexpr CGFloat unitGap = 5, unitWidth = 48;
@@ -148,7 +148,7 @@ template <class F> auto completion(SmartPlaylistEditor *editor, uint64_t version
         auto place = [&](NSControl *control, NSString *key, NSString *label, NSRect frame,
                          SEL action = nullptr) {
             control.controlSize = NSControlSizeSmall;
-            control.font = [NSFont systemFontOfSize:carbon::bodyFontSize];
+            control.font = [NSFont systemFontOfSize:appkit::bodyFontSize];
             control.frame = frame;
             control.identifier = key;
             control.accessibilityLabel = label;
@@ -160,7 +160,7 @@ template <class F> auto completion(SmartPlaylistEditor *editor, uint64_t version
         };
         auto label = [&](NSString *title, CGFloat x, CGFloat y, CGFloat width) {
             NSTextField *text = SettingsLabel(title);
-            text.font = [NSFont systemFontOfSize:carbon::bodyFontSize];
+            text.font = [NSFont systemFontOfSize:appkit::bodyFontSize];
             text.frame = NSMakeRect(x, y + labelOffset, width, labelHeight);
             [body addSubview:text];
         };
@@ -169,7 +169,7 @@ template <class F> auto completion(SmartPlaylistEditor *editor, uint64_t version
         name.placeholderString = @"Playlist name";
         name.delegate = self;
         place(name, @"smartName", @"Playlist name",
-              NSMakeRect(nameX, nameY, nameWidth, carbon::ruleFieldHeight));
+              NSMakeRect(nameX, nameY, nameWidth, appkit::ruleFieldHeight));
         label(@"Owner", ownerLabelX, nameY, labelWidth);
         owners = [NSPopUpButton new];
         [owners addItemWithTitle:@"All sources"];
@@ -191,11 +191,11 @@ template <class F> auto completion(SmartPlaylistEditor *editor, uint64_t version
               @selector(changed:));
         limited = [NSButton checkboxWithTitle:@"Limit to" target:self action:@selector(changed:)];
         place(limited, @"smartLimited", @"Limit tracks",
-              NSMakeRect(ownerX, orderY, limitX - ownerX - unitGap, carbon::ruleFieldHeight));
+              NSMakeRect(ownerX, orderY, limitX - ownerX - unitGap, appkit::ruleFieldHeight));
         limit = [NSTextField textFieldWithString:Text(draft.limit)];
         limit.delegate = self;
         place(limit, @"smartLimit", @"Maximum tracks",
-              NSMakeRect(limitX, orderY, limitWidth, carbon::ruleFieldHeight));
+              NSMakeRect(limitX, orderY, limitWidth, appkit::ruleFieldHeight));
         label(@"tracks", limitX + limitWidth + unitGap, orderY, unitWidth);
 
         __weak SmartPlaylistEditor *weak = self;
@@ -227,7 +227,7 @@ template <class F> auto completion(SmartPlaylistEditor *editor, uint64_t version
 }
 
 - (void)beginIn:(NSWindow *)parent {
-#ifdef CARBON_TEST
+#ifdef APPKIT_TEST
     PrepareBackgroundWindow(self.window);
 #endif
     /* keep the draft alive until AppKit finishes dismissing the reusable rows. */

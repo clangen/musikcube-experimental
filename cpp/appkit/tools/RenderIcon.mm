@@ -44,7 +44,7 @@ NSData *renderIcon(NSString *base, NSInteger pixels) {
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
         if (argc != 3) {
-            NSLog(@"usage: carbon-icon-render source-basename output.iconset");
+            NSLog(@"usage: appkit-icon-render source-basename output.iconset");
             return 1;
         }
         NSString *base = @(argv[1]);

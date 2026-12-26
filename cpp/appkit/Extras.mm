@@ -78,7 +78,7 @@ static int litRows(float level) { return std::clamp(int(std::ceil(level * spectr
     return std::any_of(levels.begin(), levels.begin() + bands, [](float level) { return level > 0; });
 }
 - (void)drawRect:(NSRect)dirty {
-    if (!CarbonLiquidGlass()) {
+    if (!AppKitLiquidGlass()) {
         [ThemeColor(@"background") setFill];
         NSRectFill(self.bounds);
     }
@@ -230,7 +230,7 @@ static int litRows(float level) { return std::clamp(int(std::ceil(level * spectr
 - (void)openURI:(id)sender {
     NSAlert *dialog = [NSAlert new];
     dialog.messageText = @"Play audio file or URL";
-    NSTextField *path = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, uriWidth, carbon::fieldHeight)];
+    NSTextField *path = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, uriWidth, appkit::fieldHeight)];
     dialog.accessoryView = path;
     [dialog addButtonWithTitle:@"Play"];
     [dialog addButtonWithTitle:@"Cancel"];
@@ -238,7 +238,7 @@ static int litRows(float level) { return std::clamp(int(std::ceil(level * spectr
         [dialog addButtonWithTitle:@"Stop"];
     }
     dialog.window.initialFirstResponder = path;
-#ifdef CARBON_TEST
+#ifdef APPKIT_TEST
     PrepareBackgroundWindow(dialog.window);
 #endif
     [dialog beginSheetModalForWindow:window

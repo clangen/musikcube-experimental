@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numeric>
 
-static NSString *const tabOrderKey = @"CarbonLibraryTabOrder";
+static NSString *const tabOrderKey = @"LibraryTabOrder";
 
 namespace {
 constexpr CGFloat toolbarButtonSize = 24;
@@ -39,7 +39,7 @@ constexpr CGFloat toolbarHeight = toolbarOuterInset + tabHeight + tabPageInset;
 static NSImage *offlineIcon(NSString *name) {
     static NSMutableDictionary<NSString *, NSImage *> *icons = [NSMutableDictionary dictionary];
     if (!icons[name]) {
-        NSImage *image = [NSImage imageWithSize:NSMakeSize(carbon::iconSize, carbon::iconSize)
+        NSImage *image = [NSImage imageWithSize:NSMakeSize(appkit::iconSize, appkit::iconSize)
                                         flipped:NO
                                  drawingHandler:^BOOL(NSRect rect) {
                                      [ThemeIcon(name) drawInRect:rect
@@ -47,8 +47,8 @@ static NSImage *offlineIcon(NSString *name) {
                                                        operation:NSCompositingOperationSourceOver
                                                         fraction:offlineImageOpacity];
                                      NSBezierPath *slash = [NSBezierPath bezierPath];
-                                     [slash moveToPoint:NSMakePoint(slashInset, carbon::iconSize - slashInset)];
-                                     [slash lineToPoint:NSMakePoint(carbon::iconSize - slashInset, slashInset)];
+                                     [slash moveToPoint:NSMakePoint(slashInset, appkit::iconSize - slashInset)];
+                                     [slash lineToPoint:NSMakePoint(appkit::iconSize - slashInset, slashInset)];
                                      slash.lineCapStyle = NSLineCapStyleRound;
                                      slash.lineWidth = 2 * glyphStroke;
                                      [ThemeColor(@"tabStrip") setStroke];
@@ -252,7 +252,7 @@ NSButton *MakeAddButton(NSString *label, id target, SEL action) {
             NSMutableArray *order = [self.identifiers mutableCopy];
             [order removeObjectAtIndex:source];
             [order insertObject:self.identifiers[source] atIndex:destination];
-            carbon::SetPreference(tabOrderKey, order);
+            appkit::SetPreference(tabOrderKey, order);
             [(Browser *)self.target syncTabs];
         }
     } else if (source == destination && self.window) {
@@ -529,7 +529,7 @@ NSButton *MakeAddButton(NSString *label, id target, SEL action) {
 }
 - (void)displayTabs:(const std::vector<LibraryTab> &)items selected:(NSInteger)selected {
     /* tags refer to the browser's original positions. new tabs follow the saved order. */
-    NSArray *order = carbon::Preferences()[tabOrderKey];
+    NSArray *order = appkit::Preferences()[tabOrderKey];
     std::vector<NSInteger> indices(items.size());
     std::iota(indices.begin(), indices.end(), 0);
     std::stable_sort(indices.begin(), indices.end(), [&](NSInteger a, NSInteger b) {
@@ -617,7 +617,7 @@ NSButton *MakeAddButton(NSString *label, id target, SEL action) {
 }
 - (void)drawRect:(NSRect)dirty {
     /* keep the page edge under the tabs even when the strip shows the backdrop. */
-    if (!CarbonLiquidGlass()) {
+    if (!AppKitLiquidGlass()) {
         [ThemeColor(@"tabStrip") setFill];
         NSRectFill(self.bounds);
     }

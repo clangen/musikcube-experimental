@@ -12,7 +12,7 @@ constexpr CGFloat targetSize = 28, targetMargin = 8, targetGap = 3;
 constexpr CGFloat dragThreshold = 4;
 constexpr NSEventMask trackingMask = NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp | NSEventMaskKeyDown;
 
-/* ordinal values are stored in CarbonDockLayout. */
+/* ordinal values are stored in AppKitDockLayout. */
 enum class Pane { Genres, Artists, Albums, Sources, Tracks, Equalizer, Count };
 struct DockRect {
     int left, top, right, bottom;
@@ -81,7 +81,7 @@ class Layout : public Tree {
 
     void Save() const {
         auto text = Serialize();
-        carbon::SetPreference(@"CarbonDockLayout", Text(std::string(text.begin(), text.end())));
+        appkit::SetPreference(@"DockLayout", Text(std::string(text.begin(), text.end())));
     }
 };
 } // namespace
@@ -127,12 +127,12 @@ class Layout : public Tree {
         view.clipsToBounds = YES;
         [self addSubview:view];
     }
-    auto prefs = carbon::Preferences();
+    auto prefs = appkit::Preferences();
     _showsCategories = YES;
     _showsGenres = ![prefs[@"HideGenres"] boolValue];
-    if (!_tree.Restore(prefs[@"CarbonDockLayout"])) {
+    if (!_tree.Restore(prefs[@"DockLayout"])) {
         NSArray *order = prefs[@"CategoryOrder"];
-        if (order.count != carbon::categoryCount || ![order containsObject:@0] || ![order containsObject:@1] ||
+        if (order.count != appkit::categoryCount || ![order containsObject:@0] || ![order containsObject:@1] ||
             ![order containsObject:@2]) {
             order = @[ @0, @1, @2 ];
         }
@@ -168,14 +168,14 @@ class Layout : public Tree {
 }
 - (void)setShowsGenres:(BOOL)show {
     _showsGenres = show;
-    carbon::SetPreference(@"HideGenres", @(!show));
+    appkit::SetPreference(@"HideGenres", @(!show));
     self.needsLayout = YES;
 }
 - (Tree::HiddenPanes)hiddenPanes {
     Tree::HiddenPanes hidden;
     hidden.set(size_t(Pane::Equalizer), _views.count == size_t(Pane::Equalizer));
     for (NSUInteger i = 0; i < _views.count; ++i) {
-        hidden.set(i, _views[i].superview != self || (i < carbon::categoryCount && !_showsCategories) ||
+        hidden.set(i, _views[i].superview != self || (i < appkit::categoryCount && !_showsCategories) ||
                           (Pane(i) == Pane::Genres && !_showsGenres));
     }
     return hidden;
@@ -489,7 +489,7 @@ class Layout : public Tree {
     NSDictionary *attrs = @{
         NSParagraphStyleAttributeName : style,
         NSForegroundColorAttributeName : ThemeColor(filtered ? @"categoryFilterText" : @"headingText"),
-        NSFontAttributeName : [NSFont boldSystemFontOfSize:carbon::secondaryFontSize]
+        NSFontAttributeName : [NSFont boldSystemFontOfSize:appkit::secondaryFontSize]
     };
     CGFloat height = [title sizeWithAttributes:attrs].height;
     [title drawInRect:NSMakeRect(titleInset, (NSHeight(self.bounds) - height) / 2,
@@ -583,7 +583,7 @@ class Layout : public Tree {
     tabGrip.part = @"tabs";
     tabGrip.toolTip = @"Drag the tab bar to the top or bottom";
     [libraryBar installDragHandle:tabGrip];
-    if ([carbon::Preferences()[@"TabsAtBottom"] boolValue]) {
+    if ([appkit::Preferences()[@"TabsAtBottom"] boolValue]) {
         [self dockTabsAtBottom:YES];
     }
     LayoutHandle *grip = [[LayoutHandle alloc] initWithFrame:song.bounds];
@@ -592,7 +592,7 @@ class Layout : public Tree {
     grip.toolTip = @"Drag playback to the top or bottom";
     grip.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [song addSubview:grip];
-    if ([carbon::Preferences()[@"PlaybackAtTop"] boolValue]) {
+    if ([appkit::Preferences()[@"PlaybackAtTop"] boolValue]) {
         [self dockPlaybackAtTop:YES];
     }
 }
@@ -699,10 +699,10 @@ class Layout : public Tree {
     [root insertArrangedSubview:pane atIndex:bottom ? root.arrangedSubviews.count : 0];
     [pane.widthAnchor constraintEqualToAnchor:root.widthAnchor].active = YES;
     libraryBar.dockedAtBottom = bottom;
-    carbon::SetPreference(@"TabsAtBottom", @(bottom));
+    appkit::SetPreference(@"TabsAtBottom", @(bottom));
 }
 - (void)dockPlaybackAtTop:(BOOL)top {
-    carbon::SetPreference(@"PlaybackAtTop", @(top));
+    appkit::SetPreference(@"PlaybackAtTop", @(top));
     [self detachPanel:@"player"];
     [transport removeFromSuperview];
     NSUInteger index = [root.arrangedSubviews indexOfObject:dockView];
@@ -775,7 +775,7 @@ class Layout : public Tree {
         return;
     }
     if ([part isEqual:@"player"]) {
-        [self dockPlaybackAtTop:[carbon::Preferences()[@"PlaybackAtTop"] boolValue]];
+        [self dockPlaybackAtTop:[appkit::Preferences()[@"PlaybackAtTop"] boolValue]];
         return;
     }
     [self detachPanel:part];

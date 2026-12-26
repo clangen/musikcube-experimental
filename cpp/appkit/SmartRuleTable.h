@@ -2,7 +2,7 @@
 #import <AppKit/AppKit.h>
 #include "smart-rules.h"
 
-namespace carbon {
+namespace appkit {
 constexpr CGFloat ruleFieldHeight = 21;
 }
 

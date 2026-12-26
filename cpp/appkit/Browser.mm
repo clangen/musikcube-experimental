@@ -5,11 +5,11 @@
 #include <filesystem>
 
 namespace {
-using carbon::categoryPageSize;
+using appkit::categoryPageSize;
 constexpr size_t requestRadius = 4 * categoryPageSize;
 constexpr size_t cacheLeadingMargin = 2 * categoryPageSize;
 constexpr NSTimeInterval searchDelay = 0.14;
-using carbon::searchInset;
+using appkit::searchInset;
 Browser *host(void *data) { return (__bridge Browser *)data; }
 
 std::filesystem::path runtimePath() {
@@ -97,12 +97,12 @@ id TrackRow::Value(NSString *column) const {
 - (void)setQueueDropTarget:(BOOL)active {
     if (_queueDropTarget != active) {
         _queueDropTarget = active;
-        [sidebar setNeedsDisplayInRect:[sidebar rectOfRow:carbon::queueRow]];
+        [sidebar setNeedsDisplayInRect:[sidebar rectOfRow:appkit::queueRow]];
     }
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     activity = [NSMutableArray array];
-    ApplyCarbonTheme(CarbonThemeIndex());
+    ApplyAppKitTheme(AppKitThemeIndex());
     /* macOS supplies the Dock icon for an app bundle. the command-line build
     draws its own and needs a little less padding to match the system frame. */
     NSBundle *bundle = NSBundle.mainBundle;
@@ -252,9 +252,9 @@ id TrackRow::Value(NSString *column) const {
     for (NSTableColumn *column in tracks.tableColumns) {
         [columns addObject:@{@"Identifier" : column.identifier, @"Width" : @(column.width)}];
     }
-    carbon::SetPreference(@"TrackColumns", columns);
-    carbon::SetPreference(@"WindowFrame", window.stringWithSavedFrame);
-    carbon::SavePreferences();
+    appkit::SetPreference(@"TrackColumns", columns);
+    appkit::SetPreference(@"WindowFrame", window.stringWithSavedFrame);
+    appkit::SavePreferences();
 
     [smartEditor invalidate];
     [self cancelPlaylistEdit];
@@ -324,7 +324,7 @@ id TrackRow::Value(NSString *column) const {
 - (void)presentError:(NSString *)message {
     [self record:message];
     status.stringValue = message;
-    NSLog(@"musikcube-carbon: %@", message);
+    NSLog(@"musikcube-appkit: %@", message);
 }
 - (BOOL)browsingRemote {
     return activeRemote != nil;
@@ -533,8 +533,8 @@ id TrackRow::Value(NSString *column) const {
                 row:(NSInteger)row {
     if (table == sidebar) {
         BOOL heading = sourcePaneRows.at(row).kind == SourcePaneRow::Heading;
-        [cell setFont:heading ? [NSFont boldSystemFontOfSize:carbon::secondaryFontSize]
-                              : [NSFont systemFontOfSize:carbon::bodyFontSize]];
+        [cell setFont:heading ? [NSFont boldSystemFontOfSize:appkit::secondaryFontSize]
+                              : [NSFont systemFontOfSize:appkit::bodyFontSize]];
         [cell setTextColor:heading ? NSColor.secondaryLabelColor : NSColor.labelColor];
     } else if (table != tracks && [panes containsObject:table]) {
         CGFloat size = [cell font].pointSize;
@@ -542,17 +542,17 @@ id TrackRow::Value(NSString *column) const {
     }
 }
 - (void)layoutSearch {
-    if (sidebar.numberOfRows <= carbon::searchRow) {
+    if (sidebar.numberOfRows <= appkit::searchRow) {
         return;
     }
     /* the blank splitter visually extends the docked sidebar on its inner edge. */
     CGFloat left = searchInset;
-    if (!CarbonLiquidGlass() && sideView.superview == dockView) {
+    if (!AppKitLiquidGlass() && sideView.superview == dockView) {
         bool atLeft = NSMinX(sideView.frame) == 0;
         bool atRight = NSMaxX(sideView.frame) >= floor(NSWidth(dockView.bounds));
         left += (atLeft - atRight) * dockView.dividerThickness / 2;
     }
-    NSRect slot = [sidebar rectOfRow:carbon::searchRow];
+    NSRect slot = [sidebar rectOfRow:appkit::searchRow];
     search.frame =
         NSMakeRect(left, NSMinY(slot), std::max(0., NSWidth(slot) - 2 * searchInset), NSHeight(slot));
 }
@@ -590,7 +590,7 @@ id TrackRow::Value(NSString *column) const {
 }
 - (void)reloadSidebar {
     using Row = SourcePaneRow;
-    NSInteger selected = showingQueue ? carbon::queueRow : carbon::allTracksRow;
+    NSInteger selected = showingQueue ? appkit::queueRow : appkit::allTracksRow;
     sourcePaneRows = {
         {Row::Heading, 0, @"Library"},
         {Row::AllTracks, 0, @"All tracks", @"view-media-track"},
@@ -622,7 +622,7 @@ id TrackRow::Value(NSString *column) const {
         }
     }
     auto addPlaylist = [&](const Row &row) {
-        if (playlist == row.id && (selected == carbon::allTracksRow || nestedPlaylist == row.indented)) {
+        if (playlist == row.id && (selected == appkit::allTracksRow || nestedPlaylist == row.indented)) {
             selected = sourcePaneRows.size();
         }
         sourcePaneRows.push_back(row);
@@ -656,7 +656,7 @@ id TrackRow::Value(NSString *column) const {
             sourcePaneRows.push_back(draft);
         }
     }
-    sourcePaneRows.push_back({Row::Heading, carbon::playlistHeading, @"Playlists"});
+    sourcePaneRows.push_back({Row::Heading, appkit::playlistHeading, @"Playlists"});
     for (const auto &row : ordered) {
         if (!source || !playlists[row.index].sourceId) {
             addPlaylist(row);
@@ -1218,8 +1218,8 @@ the keys for every matching value, including those outside the visible page. */
         manualSort = nil;
         selectionIds.clear();
         revealSavedPlaylist = false;
-        bool leavingQueue = showingQueue && row != carbon::queueRow;
-        showingQueue = row == carbon::queueRow;
+        bool leavingQueue = showingQueue && row != appkit::queueRow;
+        showingQueue = row == appkit::queueRow;
         if (leavingQueue) {
             [self syncTabs];
         }
@@ -1394,14 +1394,14 @@ the keys for every matching value, including those outside the visible page. */
         if (auto entry = [self sidebarEntryAtRow:sidebar.selectedRow]) {
             searchOrigin = entry->Key();
         }
-        [sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::allTracksRow] byExtendingSelection:NO];
-        [sidebar scrollRowToVisible:carbon::allTracksRow];
+        [sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::allTracksRow] byExtendingSelection:NO];
+        [sidebar scrollRowToVisible:appkit::allTracksRow];
     }
 }
 - (void)find:(id)sender {
     if (search.enabled) {
         [self prepareForSearch];
-        [sidebar scrollRowToVisible:carbon::searchRow];
+        [sidebar scrollRowToVisible:appkit::searchRow];
         [search.window makeFirstResponder:search];
     }
 }

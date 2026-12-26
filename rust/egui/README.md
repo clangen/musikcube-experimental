@@ -1,7 +1,7 @@
 # musikcube for egui
 
 A Rust desktop frontend using the sibling `musikcore` binding crate. It shares
-the source and playlist navigation used by Carbon and WTL.
+the source and playlist navigation used by AppKit and WTL.
 
 ## Build and run on macOS
 
@@ -179,7 +179,7 @@ transcode only unrecognized formats, or always transcode. Pick an encoder and,
 for lossy formats, a bitrate.
 
 **Apply** saves connections, tab order and selection in
-`~/.config/musikcube/apps/connections.json`, shared with Carbon. The config
+`~/.config/musikcube/apps/connections.json`, shared with AppKit. The config
 root respects `XDG_CONFIG_HOME` and defaults to `APPDATA` on Windows.
 Passwords are plain text. Unix builds create the file with owner-only access.
 If the file is missing, egui reads the old `musikcube-egui/server.conf` and

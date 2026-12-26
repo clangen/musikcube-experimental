@@ -48,7 +48,7 @@ void InitializeTheme() {
         : Mode::System;
     using wtl::Theme::Palette;
 
-    // Preserve existing player theme files, including names used by Carbon.
+    // Preserve existing player theme files, including names used by AppKit.
     wtl::Theme::Initialize(mode, directory,
         {
             { L"playing", &Palette::activeRow },

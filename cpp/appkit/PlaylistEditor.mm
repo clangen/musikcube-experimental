@@ -67,8 +67,8 @@
     constexpr CGFloat horizontalInset = 4, verticalInset = 2;
     NSRect rect = NSInsetRect([table rectOfRow:row], horizontalInset, verticalInset);
     if (self.source) {
-        rect.origin.x += carbon::playlistIndent;
-        rect.size.width -= carbon::playlistIndent;
+        rect.origin.x += appkit::playlistIndent;
+        rect.size.width -= appkit::playlistIndent;
     }
     field.frame = rect;
     [table scrollRowToVisible:row];
@@ -252,7 +252,7 @@
     alert.informativeText = @"Create a manual playlist from the tracks in this result.";
     NSTextField *name = [NSTextField textFieldWithString:[Text(entry->name) stringByAppendingString:@" Copy"]];
     constexpr CGFloat copyNameWidth = 310;
-    name.frame = NSMakeRect(0, 0, copyNameWidth, carbon::fieldHeight);
+    name.frame = NSMakeRect(0, 0, copyNameWidth, appkit::fieldHeight);
     name.accessibilityLabel = @"Playlist name";
     alert.accessoryView = name;
     alert.window.initialFirstResponder = name;

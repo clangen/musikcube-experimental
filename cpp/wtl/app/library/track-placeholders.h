@@ -38,7 +38,7 @@ public:
     }
 
 private:
-    // Match Carbon's widths. Derive them from the display row so scrolling,
+    // Match AppKit's widths. Derive them from the display row so scrolling,
     // repainting and reconnecting never change the shape of a missing cell.
     int Width(int column) const {
         switch (column) {

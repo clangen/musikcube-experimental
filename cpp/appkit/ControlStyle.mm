@@ -11,8 +11,8 @@ bool highlighted(NSButton *button) {
 
 void drawIcon(NSButton *button) {
     NSRect icon =
-        NSMakeRect(floor(NSMidX(button.bounds)) - carbon::iconSize / 2,
-                   floor(NSMidY(button.bounds)) - carbon::iconSize / 2, carbon::iconSize, carbon::iconSize);
+        NSMakeRect(floor(NSMidX(button.bounds)) - appkit::iconSize / 2,
+                   floor(NSMidY(button.bounds)) - appkit::iconSize / 2, appkit::iconSize, appkit::iconSize);
     if (button.enabled && button.highlighted) {
         icon = NSOffsetRect(icon, 1, button.flipped ? 1 : -1);
     }
@@ -41,7 +41,7 @@ void drawProgress(NSRect bar, CGFloat center, BOOL enabled) {
     NSRectFill(bar);
 }
 
-class SolidStyle final : public carbon::ControlStyle {
+class SolidStyle final : public appkit::ControlStyle {
   public:
     SolidStyle() : ControlStyle(0) {}
 
@@ -109,9 +109,9 @@ NSBezierPath *sidebarPill(NSRect bounds, CGFloat inset = 0) {
     return [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(bounds, inset, 1) xRadius:9 yRadius:9];
 }
 
-class GlassStyle final : public carbon::ControlStyle {
+class GlassStyle final : public appkit::ControlStyle {
   public:
-    GlassStyle() : ControlStyle(5, carbon::selectionDuration) {}
+    GlassStyle() : ControlStyle(5, appkit::selectionDuration) {}
 
     void drawButton(NSButton *button, BOOL hovering) const override {
         bool active = highlighted(button);
@@ -187,15 +187,15 @@ class GlassStyle final : public carbon::ControlStyle {
 };
 } // namespace
 
-NSColor *carbon::ControlStyle::sidebarText(bool) const { return ThemeColor(@"foreground"); }
+NSColor *appkit::ControlStyle::sidebarText(bool) const { return ThemeColor(@"foreground"); }
 
-void carbon::ControlStyle::drawAcceptedSearch(NSRect bounds) const {
+void appkit::ControlStyle::drawAcceptedSearch(NSRect bounds) const {
     NSColor *fill = ThemeColor(darkAppearance() ? @"mutedForeground" : @"surface");
     [[fill colorWithAlphaComponent:0.5] setFill];
     [sidebarPill(bounds) fill];
 }
 
-void carbon::ControlStyle::drawSidebarButton(NSRect bounds, SidebarGlyph glyph, CGFloat hover,
+void appkit::ControlStyle::drawSidebarButton(NSRect bounds, SidebarGlyph glyph, CGFloat hover,
                                              bool pressed) const {
     constexpr CGFloat diameter = 18, arm = 3.25, offset = arm / 2;
     CGFloat x = NSMidX(bounds), y = NSMidY(bounds);
@@ -226,10 +226,10 @@ void carbon::ControlStyle::drawSidebarButton(NSRect bounds, SidebarGlyph glyph, 
     [path stroke];
 }
 
-const carbon::ControlStyle &carbon::ControlStyle::current() {
+const appkit::ControlStyle &appkit::ControlStyle::current() {
     static const SolidStyle solid;
     static const GlassStyle glass;
-    if (CarbonLiquidGlass()) {
+    if (AppKitLiquidGlass()) {
         return glass;
     }
     return solid;

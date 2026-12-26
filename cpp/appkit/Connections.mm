@@ -1,6 +1,6 @@
 #import "Browser.h"
 
-static NSString *const profilesKey = @"CarbonConnections";
+static NSString *const profilesKey = @"Connections";
 static NSString *const checkedKey = @"OpenConnectionIDs";
 static NSString *const selectedKey = @"SelectedConnectionID";
 
@@ -45,9 +45,9 @@ enum class TabSelection { Background, WhenConnected, Immediate };
 }
 @end
 
-static NSArray<NSDictionary *> *connections() { return carbon::Preferences()[profilesKey] ?: @[]; }
+static NSArray<NSDictionary *> *connections() { return appkit::Preferences()[profilesKey] ?: @[]; }
 
-static NSArray<NSString *> *checkedConnections() { return carbon::Preferences()[checkedKey] ?: @[]; }
+static NSArray<NSString *> *checkedConnections() { return appkit::Preferences()[checkedKey] ?: @[]; }
 
 static NSString *trim(NSString *text) {
     return [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
@@ -218,7 +218,7 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
 
     message = [NSTextField wrappingLabelWithString:@""];
     message.identifier = @"message";
-    message.font = [NSFont systemFontOfSize:carbon::secondaryFontSize];
+    message.font = [NSFont systemFontOfSize:appkit::secondaryFontSize];
     message.maximumNumberOfLines = 2;
     message.lineBreakMode = NSLineBreakByTruncatingTail;
     NSButton *cancel = [NSButton buttonWithTitle:@"Cancel" target:self action:@selector(cancelOperation:)];
@@ -236,7 +236,7 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
         [content addSubview:view];
     }
     [NSLayoutConstraint activateConstraints:@[
-        [heading.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:carbon::panelMargin],
+        [heading.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:appkit::panelMargin],
         [heading.topAnchor constraintEqualToAnchor:content.topAnchor constant:topMargin],
         [scroll.leadingAnchor constraintEqualToAnchor:heading.leadingAnchor],
         [scroll.topAnchor constraintEqualToAnchor:heading.bottomAnchor constant:sectionSpacing],
@@ -246,13 +246,13 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
         [actions.leadingAnchor constraintEqualToAnchor:scroll.leadingAnchor],
         [actions.topAnchor constraintEqualToAnchor:scroll.bottomAnchor constant:sectionSpacing],
         [buttons.centerYAnchor constraintEqualToAnchor:actions.centerYAnchor],
-        [buttons.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-carbon::panelMargin],
+        [buttons.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-appkit::panelMargin],
         [message.leadingAnchor constraintEqualToAnchor:form.leadingAnchor],
         [message.trailingAnchor constraintEqualToAnchor:buttons.leadingAnchor constant:-buttonSpacing],
         [message.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor]
     ]];
     [self layoutIfNeeded];
-    [self setContentSize:NSMakeSize(NSMaxX(form.frame) + carbon::panelMargin,
+    [self setContentSize:NSMakeSize(NSMaxX(form.frame) + appkit::panelMargin,
                                     NSHeight(content.bounds) - NSMinY(actions.frame) + bottomMargin)];
     [list reloadData];
     if (!profiles.count) {
@@ -389,7 +389,7 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
     message.toolTip = message.stringValue;
 }
 - (void)addProfile:(id)sender {
-    NSString *key = carbon::NewConnectionID();
+    NSString *key = appkit::NewConnectionID();
     [profiles addObject:@{
         @"id" : key,
         @"name" : @"",
@@ -447,10 +447,10 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
 - (void)restoreConnections {
     remoteTabs = [NSMutableArray array];
     hiddenRemotes = [NSMutableArray array];
-    NSDictionary *prefs = carbon::Preferences();
+    NSDictionary *prefs = appkit::Preferences();
     NSString *host = prefs[@"ServerHost"];
     if (host.length && !prefs[profilesKey]) {
-        NSString *key = carbon::NewConnectionID();
+        NSString *key = appkit::NewConnectionID();
         NSDictionary *profile = @{
             @"id" : key,
             @"name" : host,
@@ -461,21 +461,21 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
             @"tls" : @([prefs[@"ServerTLS"] boolValue]),
             @"playback" : @([prefs[@"RemotePlayback"] boolValue])
         };
-        carbon::SetPreference(profilesKey, @[ profile ]);
+        appkit::SetPreference(profilesKey, @[ profile ]);
         if ([prefs[@"RemoteLibrarySelected"] boolValue]) {
-            carbon::SetPreference(selectedKey, key);
+            appkit::SetPreference(selectedKey, key);
         }
         for (NSString *old in @[
                  @"ServerHost", @"ServerPassword", @"WebSocketPort", @"AudioPort", @"ServerTLS",
                  @"RemotePlayback", @"RemoteLibrarySelected"
              ]) {
-            carbon::SetPreference(old, nil);
+            appkit::SetPreference(old, nil);
         }
     }
     NSString *selected = prefs[selectedKey];
     /* older profiles only recorded the selected server. */
     if (selected && !prefs[checkedKey]) {
-        carbon::SetPreference(checkedKey, @[ selected ]);
+        appkit::SetPreference(checkedKey, @[ selected ]);
     }
     NSArray *checked = checkedConnections();
     for (NSDictionary *profile in connections()) {
@@ -620,7 +620,7 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
     ConnectionEditor *editor =
         [[ConnectionEditor alloc] initWithSelection:selection ? selection->profile[@"id"] : nil
                                               error:selection ? selection->failure : nil];
-#ifdef CARBON_TEST
+#ifdef APPKIT_TEST
     PrepareBackgroundWindow(editor);
 #endif
     [window beginSheet:editor
@@ -678,11 +678,11 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
         }
     }
 
-    NSDictionary *prefs = carbon::Preferences();
-    carbon::SetPreference(profilesKey, profiles);
-    carbon::SetPreference(checkedKey, checked.allObjects);
+    NSDictionary *prefs = appkit::Preferences();
+    appkit::SetPreference(profilesKey, profiles);
+    appkit::SetPreference(checkedKey, checked.allObjects);
     if (![checked containsObject:prefs[selectedKey]]) {
-        carbon::SetPreference(selectedKey, nil);
+        appkit::SetPreference(selectedKey, nil);
     }
     for (NSUInteger i = 0; i < remoteTabs.count; ++i) {
         RemoteTab *tab = remoteTabs[i];
@@ -744,9 +744,9 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
     }
     activeRemote = tab;
     if (tab) {
-        carbon::SetPreference(selectedKey, tab->profile[@"id"]);
+        appkit::SetPreference(selectedKey, tab->profile[@"id"]);
     } else {
-        carbon::SetPreference(selectedKey, nil);
+        appkit::SetPreference(selectedKey, nil);
     }
 }
 - (void)localLibrary:(id)sender {
@@ -899,7 +899,7 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
     NSMutableDictionary *updated = [saved mutableCopy];
     updated[@"playback"] = @(![saved[@"playback"] boolValue]);
     [profiles replaceObjectAtIndex:[profiles indexOfObject:saved] withObject:updated];
-    carbon::SetPreference(profilesKey, profiles);
+    appkit::SetPreference(profilesKey, profiles);
     [self updatePlaybackForTab:tab profile:updated];
     [self syncTabs];
 }
@@ -962,7 +962,7 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
     }
     NSMutableArray *checked = [checkedConnections() mutableCopy];
     [checked removeObject:tab->profile[@"id"]];
-    carbon::SetPreference(checkedKey, checked);
+    appkit::SetPreference(checkedKey, checked);
 }
 - (void)closeConnection:(NSButton *)sender {
     if (sender.tag < 1 || sender.tag > (NSInteger)remoteTabs.count) {
@@ -974,7 +974,7 @@ static NSDictionary *profileWithID(NSArray<NSDictionary *> *profiles, NSString *
     alert.informativeText = @"Closing this tab disconnects the server. You can reopen it from Connections.";
     [alert addButtonWithTitle:@"Close Tab"];
     [alert addButtonWithTitle:@"Cancel"];
-#ifdef CARBON_TEST
+#ifdef APPKIT_TEST
     PrepareBackgroundWindow(alert.window);
 #endif
     [alert beginSheetModalForWindow:window

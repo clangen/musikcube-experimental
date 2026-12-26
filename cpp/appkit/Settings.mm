@@ -6,10 +6,10 @@ constexpr CGFloat gridRowGap = 9, gridColumnGap = 10;
 constexpr NSSize initialSettingsSize = {400, 200};
 constexpr NSSize tintSize = {52, 25};
 constexpr CGFloat preampWidth = 160;
-NSString *const glassPreference = @"CarbonLiquidGlass";
+NSString *const glassPreference = @"LiquidGlass";
 } // namespace
 
-BOOL CarbonSupportsGlass() {
+BOOL AppKitSupportsGlass() {
 #ifdef __MAC_26_0
     if (@available(macOS 26.0, *)) {
         return YES;
@@ -17,9 +17,9 @@ BOOL CarbonSupportsGlass() {
 #endif
     return NO;
 }
-BOOL CarbonLiquidGlass() {
-    NSNumber *saved = carbon::Preferences()[glassPreference];
-    return CarbonSupportsGlass() && (!saved || saved.boolValue);
+BOOL AppKitLiquidGlass() {
+    NSNumber *saved = appkit::Preferences()[glassPreference];
+    return AppKitSupportsGlass() && (!saved || saved.boolValue);
 }
 
 void CenterDialog(NSWindow *dialog, NSWindow *parent, NSSize size) {
@@ -30,7 +30,7 @@ void CenterDialog(NSWindow *dialog, NSWindow *parent, NSSize size) {
 
 void FitSettingsPanel(NSView *view, NSWindow *parent) {
     NSSize fit = view.fittingSize;
-    NSRect content = NSMakeRect(0, 0, std::max(minimumWidth, fit.width + 2 * carbon::panelMargin),
+    NSRect content = NSMakeRect(0, 0, std::max(minimumWidth, fit.width + 2 * appkit::panelMargin),
                                 fit.height + 2 * verticalMargin);
     CenterDialog(view.window, parent, [view.window frameRectForContentRect:content].size);
 }
@@ -83,17 +83,17 @@ static void redraw(NSView *view) {
     view.translatesAutoresizingMaskIntoConstraints = NO;
     [NSLayoutConstraint activateConstraints:@[
         [view.topAnchor constraintEqualToAnchor:content.topAnchor constant:verticalMargin],
-        [view.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:carbon::panelMargin]
+        [view.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:appkit::panelMargin]
     ]];
     settingsPanel.contentView = content;
     FitSettingsPanel(view, window);
     ShowWindow(settingsPanel);
 }
 - (void)showAppearance:(id)sender {
-    appearanceChoice = choices(CarbonThemes(), self, @selector(themeChanged:));
-    [appearanceChoice selectItemAtIndex:CarbonThemeIndex()];
+    appearanceChoice = choices(AppKitThemes(), self, @selector(themeChanged:));
+    [appearanceChoice selectItemAtIndex:AppKitThemeIndex()];
     NSColorWell *well = [NSColorWell new];
-    well.color = CarbonTint() ?: ThemeColor(@"accent");
+    well.color = AppKitTint() ?: ThemeColor(@"accent");
     well.target = self;
     well.action = @selector(tintChanged:);
     NSButton *reset = [NSButton buttonWithTitle:@"Reset" target:self action:@selector(resetTint:)];
@@ -104,18 +104,18 @@ static void redraw(NSView *view) {
     for (auto &name : api::ListVisualizers(*core)) {
         [visualizerChoice addItemWithTitle:Text(name)];
     }
-    NSString *saved = carbon::Preferences()[@"CarbonVisualizer"];
+    NSString *saved = appkit::Preferences()[@"Visualizer"];
     if (saved) {
         [visualizerChoice selectItemWithTitle:saved];
     }
     visualizerChoice.enabled = visualizerChoice.numberOfItems > 0;
     NSMutableArray *fields = [@[ row(@"Theme", appearanceChoice), row(@"Color tint", tint) ] mutableCopy];
-    if (CarbonSupportsGlass()) {
+    if (AppKitSupportsGlass()) {
         NSButton *glass = [NSButton checkboxWithTitle:@"Liquid Glass"
                                                target:self
                                                action:@selector(toggleLiquidGlass:)];
         glass.identifier = @"liquidGlass";
-        glass.state = CarbonLiquidGlass();
+        glass.state = AppKitLiquidGlass();
         glassChoice = glass;
         [fields addObject:row(@"Effects", glass)];
     }
@@ -130,7 +130,7 @@ static void redraw(NSView *view) {
     [self settings:@"Appearance" fields:fields];
 }
 - (void)applyLiquidGlass {
-    BOOL enabled = CarbonLiquidGlass();
+    BOOL enabled = AppKitLiquidGlass();
     tabBackdrop.hidden = sidebarBackdrop.hidden = playbackBackdrop.hidden = summaryBackdrop.hidden = !enabled;
     sidebar.enclosingScrollView.drawsBackground = !enabled;
     [self redrawTheme];
@@ -138,8 +138,8 @@ static void redraw(NSView *view) {
     [self layoutPlaylistControls];
 }
 - (void)toggleLiquidGlass:(id)sender {
-    BOOL enabled = !CarbonLiquidGlass();
-    carbon::SetPreference(glassPreference, @(enabled));
+    BOOL enabled = !AppKitLiquidGlass();
+    appkit::SetPreference(glassPreference, @(enabled));
     glassChoice.state = enabled;
     [self applyLiquidGlass];
 }
@@ -150,18 +150,18 @@ static void redraw(NSView *view) {
     [self selectTheme:sender.tag];
 }
 - (void)selectTheme:(NSInteger)index {
-    ApplyCarbonTheme(index);
+    ApplyAppKitTheme(index);
     [appearanceChoice selectItemAtIndex:index];
     [self redrawTheme];
 }
 - (void)applyTint:(NSColor *)color {
-    SetCarbonTint(color);
+    SetAppKitTint(color);
     [self redrawTheme];
 }
 - (void)redrawTheme {
     window.backgroundColor = ThemeColor(@"background");
     sidebar.enclosingScrollView.backgroundColor = sidebar.backgroundColor =
-        CarbonLiquidGlass() ? NSColor.clearColor : ThemeColor(@"background");
+        AppKitLiquidGlass() ? NSColor.clearColor : ThemeColor(@"background");
     for (NSTableView *table in [panes arrayByAddingObject:tracks]) {
         table.enclosingScrollView.backgroundColor = table.backgroundColor = ThemeColor(@"surface");
     }
@@ -177,7 +177,7 @@ static void redraw(NSView *view) {
     [self showAppearance:nil];
 }
 - (void)providerChanged:(NSPopUpButton *)sender {
-    carbon::SetPreference(@"CarbonVisualizer", sender.titleOfSelectedItem);
+    appkit::SetPreference(@"Visualizer", sender.titleOfSelectedItem);
 }
 - (void)configureOutput:(id)sender {
     auto output = api::ReadOutputConfiguration(*core);
@@ -209,8 +209,8 @@ static void redraw(NSView *view) {
         NSPopUpButton *replay = choices(@[ @"Off", @"Track", @"Album" ], self, @selector(replayChanged:));
         [replay selectItemAtIndex:gain.replay_gain];
         NSSlider *pre = [NSSlider sliderWithValue:gain.preamp_db
-                                         minValue:-carbon::maxGainDb
-                                         maxValue:carbon::maxGainDb
+                                         minValue:-appkit::maxGainDb
+                                         maxValue:appkit::maxGainDb
                                            target:self
                                            action:@selector(preampChanged:)];
         [pre.widthAnchor constraintEqualToConstant:preampWidth].active = YES;

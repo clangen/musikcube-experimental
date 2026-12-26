@@ -312,7 +312,7 @@ static void drawPlaceholder(NSString *column, NSInteger index, NSRect frame, NSC
         return;
     }
     if (!self.bezeled) {
-        carbon::ControlStyle::current().drawAcceptedSearch(self.bounds);
+        appkit::ControlStyle::current().drawAcceptedSearch(self.bounds);
     }
     [super drawRect:dirtyRect];
 }
@@ -370,7 +370,7 @@ static NSScrollView *tablePane(Browser *app, NSArray<NSString *> *headers, NSArr
         NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:headers[i]];
         Class cellClass = [headers[i] isEqual:@"Rating"] ? RatingCell.class : CenteredListCell.class;
         NSTextFieldCell *cell = [[cellClass alloc] initTextCell:@""];
-        cell.font = [NSFont systemFontOfSize:carbon::bodyFontSize];
+        cell.font = [NSFont systemFontOfSize:appkit::bodyFontSize];
         cell.lineBreakMode = NSLineBreakByTruncatingTail;
         cell.usesSingleLineMode = YES;
         column.dataCell = cell;
@@ -450,7 +450,7 @@ static NSVisualEffectView *addBackdrop(NSView *pane, NSView *content, NSString *
                                      NSMaxY(available) - NSHeight(target));
         [window setFrame:target display:YES];
     }
-    carbon::SetPreference(@"CarbonZoomStep", @(content.zoomStep));
+    appkit::SetPreference(@"ZoomStep", @(content.zoomStep));
 }
 - (void)buildWindow {
     window = [[NSWindow alloc] initWithContentRect:initialFrame
@@ -463,7 +463,7 @@ static NSVisualEffectView *addBackdrop(NSView *pane, NSView *content, NSString *
     window.title = @"musikcube";
     window.backgroundColor = ThemeColor(@"background");
     window.minSize = minimumWindowSize;
-    NSString *savedFrame = carbon::Preferences()[@"WindowFrame"];
+    NSString *savedFrame = appkit::Preferences()[@"WindowFrame"];
     if (savedFrame.length) {
         [window setFrameFromString:savedFrame];
     }
@@ -485,7 +485,7 @@ static NSVisualEffectView *addBackdrop(NSView *pane, NSView *content, NSString *
         [root.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
         [root.bottomAnchor constraintEqualToAnchor:content.bottomAnchor]
     ]];
-    content.zoomStep = [carbon::Preferences()[@"CarbonZoomStep"] integerValue];
+    content.zoomStep = [appkit::Preferences()[@"ZoomStep"] integerValue];
     [self buildTransport];
     transport = [NSView new];
     playbackBackdrop = addBackdrop(transport, transportContent, @"background");
@@ -527,7 +527,7 @@ static NSVisualEffectView *addBackdrop(NSView *pane, NSView *content, NSString *
 
     NSScrollView *side = tablePane(self, @[ @"Sources" ], @[ @(initialSidebarWidth) ]);
     sidebar = (SourceTable *)side.documentView;
-    sidebar.rowHeight = carbon::sidebarRowHeight;
+    sidebar.rowHeight = appkit::sidebarRowHeight;
     sidebar.delegate = sidebar;
     sidebar.intercellSpacing = NSZeroSize;
     sidebar.allowsMultipleSelection = NO;
@@ -559,7 +559,7 @@ static NSVisualEffectView *addBackdrop(NSView *pane, NSView *content, NSString *
     tracks = list.documentView;
     tracks.allowsColumnReordering = YES;
     NSInteger position = 0;
-    for (NSDictionary *saved in carbon::Preferences()[@"TrackColumns"]) {
+    for (NSDictionary *saved in appkit::Preferences()[@"TrackColumns"]) {
         NSInteger index = [tracks columnWithIdentifier:saved[@"Identifier"]];
         if (index < position) {
             continue;
@@ -591,7 +591,7 @@ static NSVisualEffectView *addBackdrop(NSView *pane, NSView *content, NSString *
     status = [NSTextField labelWithString:@"Opening library…"];
     status.textColor = ThemeColor(@"foreground");
     status.alignment = NSTextAlignmentCenter;
-    status.font = [NSFont systemFontOfSize:carbon::bodyFontSize weight:NSFontWeightMedium];
+    status.font = [NSFont systemFontOfSize:appkit::bodyFontSize weight:NSFontWeightMedium];
     summaryPanel = [NSView new];
     summaryBackdrop = GlassBackdrop(summaryPanel.bounds, @"background");
     [summaryPanel addSubview:summaryBackdrop];
@@ -618,7 +618,7 @@ static NSVisualEffectView *addBackdrop(NSView *pane, NSView *content, NSString *
 }
 @end
 
-#ifndef CARBON_TEST
+#ifndef APPKIT_TEST
 int main(int argc, const char **argv) {
     @autoreleasepool {
         NSApplication *app = NSApplication.sharedApplication;

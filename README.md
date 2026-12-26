@@ -249,24 +249,25 @@ library-scoped and display-only rows can have a nil ID. `Category` now aliases
 `TrackField`, so a switch over category keys needs a default case. The
 public C ABI is unchanged.
 
-### Carbon settings
+### AppKit settings
 
 Run `node cpp/script/build.js` from the repository root to stage
-`bin/musikcube.app` and `bin/musikcube-carbon`. Both use
-`~/.config/musikcube/apps/carbon.json` for appearance, pane layout, window
-position and track columns. Carbon and egui share saved connections, streaming
+`bin/musikcube.app` and `bin/musikcube-appkit`. Both use
+`~/.config/musikcube/apps/appkit.json` for appearance, pane layout, window
+position and track columns. AppKit and egui share saved connections, streaming
 options, open tabs and the selected library in `apps/connections.json`.
 Passwords are plain text. Both files are created with owner-only access.
 Restart the other frontend to pick up changes.
 
-On first use, Carbon imports the command-line build’s preferences, falling
-back to the bundle’s preferences. It keeps Carbon’s selection and adds any
-other named egui connections as closed tabs. The original files stay in place.
+On first use, AppKit imports `apps/carbon.json` if present. Otherwise it checks
+the old command-line build’s macOS preferences, then the bundle’s preferences.
+It keeps the selected library and adds other named egui connections as closed
+tabs. The original files stay in place.
 Set `XDG_CONFIG_HOME` to use a separate config root without importing macOS
 preferences. `MUSIKCUBE_GUI_CONFIG` overrides just the frontend directory
 and uses `server.conf` for connections.
 
-### Arranging panes in Carbon
+### Arranging panes in AppKit
 
 Drag **Library**, **Genres**, **Artists**, **Albums**, or **Equalizer** by its
 heading. Drop on an arrow in the middle of another pane or near its edge to
@@ -280,7 +281,7 @@ still reorders libraries. The tab bar stays attached to the window.
 
 Playback controls start on the left with artwork beside them. Choose
 **Settings → Appearance → Flip transport controls** to put the buttons on the
-right and artwork at the far left. Carbon remembers this choice between launches.
+right and artwork at the far left. AppKit remembers this choice between launches.
 
 Drag the song title to dock playback at the top or bottom. When playback and
 tabs share an edge, the tabs sit on the outside. Drag a pane outside
@@ -288,11 +289,11 @@ the window to float it. Drag its title bar back to a target to redock it, or
 close the floating window to return it to its previous position. Press Escape
 to cancel a drag.
 
-Carbon remembers the docked layout and divider positions. Use **Settings →
+AppKit remembers the docked layout and divider positions. Use **Settings →
 Layout → Reset Layout** to bring back all floating panes and restore the default
 arrangement.
 
-### Now Playing in Carbon
+### Now Playing in AppKit
 
 After Stop, Play starts at the top of the current list in its displayed
 order, even if another row is selected. After Pause, Play resumes the same
@@ -322,17 +323,17 @@ selected rows, or right-click **Now Playing** and choose **Clear Queue**.
 **Settings → Activity Log** shows playback errors and warnings. Select messages
 and press Command+C to copy them. Scroll up to pause automatic scrolling.
 
-### Carbon UI tests
+### AppKit UI tests
 
 After building the C++ examples on macOS, run the AppKit checks in the background.
 
 ```sh
-cmake --build build/carbon --target carbon-check
-ctest --test-dir build/carbon -R '^carbon.library$' --output-on-failure
+cmake --build build/appkit --target appkit-check
+ctest --test-dir build/appkit -R '^appkit.library$' --output-on-failure
 ```
 
-Set `CARBON_TEST_INTERACTIVE=1` on the CTest command to include macOS window
-focus changes and the external projectM window. This brings Carbon to the front.
+Set `APPKIT_TEST_INTERACTIVE=1` on the CTest command to include macOS window
+focus changes and the external projectM window. This brings AppKit to the front.
 
 ## Native Windows x64 setup
 

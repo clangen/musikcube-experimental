@@ -13,18 +13,18 @@ CGFloat component(unsigned rgb, unsigned shift) { return ((rgb >> shift) & UINT8
 static NSMutableDictionary *colors;
 static BOOL gruvbox;
 
-NSArray<NSString *> *CarbonThemes() { return @[ @"Follow System", @"Light", @"Dark", @"Gruvbox Dark Medium" ]; }
+NSArray<NSString *> *AppKitThemes() { return @[ @"Follow System", @"Light", @"Dark", @"Gruvbox Dark Medium" ]; }
 static NSArray<NSString *> *themeNames() {
     return @[ @"", NSAppearanceNameAqua, NSAppearanceNameDarkAqua, @"gruvbox" ];
 }
-NSInteger CarbonThemeIndex() {
-    NSString *saved = carbon::Preferences()[@"CarbonAppearance"];
+NSInteger AppKitThemeIndex() {
+    NSString *saved = appkit::Preferences()[@"Appearance"];
     NSUInteger index = [themeNames() indexOfObject:saved ?: @""];
     return index == NSNotFound ? 0 : index;
 }
-void ApplyCarbonTheme(NSInteger index) {
+void ApplyAppKitTheme(NSInteger index) {
     NSString *name = themeNames()[index];
-    carbon::SetPreference(@"CarbonAppearance", name);
+    appkit::SetPreference(@"Appearance", name);
     /* Gruvbox uses dark AppKit controls with the WTL palette and icons. */
     gruvbox = [name isEqual:@"gruvbox"];
     [colors removeAllObjects];
@@ -54,8 +54,8 @@ static NSString *themeDirectory(NSAppearance *appearance) {
     }();
     return [root stringByAppendingPathComponent:paletteName(appearance)];
 }
-NSColor *CarbonTint() {
-    NSArray *rgb = carbon::Preferences()[@"CarbonTint"];
+NSColor *AppKitTint() {
+    NSArray *rgb = appkit::Preferences()[@"Tint"];
     if (rgb.count != 3) {
         return nil;
     }
@@ -64,13 +64,13 @@ NSColor *CarbonTint() {
                                 blue:[rgb[2] doubleValue]
                                alpha:1];
 }
-void SetCarbonTint(NSColor *color) {
+void SetAppKitTint(NSColor *color) {
     NSColor *rgb = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     if (rgb) {
-        carbon::SetPreference(@"CarbonTint",
+        appkit::SetPreference(@"Tint",
                               @[ @(rgb.redComponent), @(rgb.greenComponent), @(rgb.blueComponent) ]);
     } else {
-        carbon::SetPreference(@"CarbonTint", nil);
+        appkit::SetPreference(@"Tint", nil);
     }
     [colors removeAllObjects];
 }
@@ -81,7 +81,7 @@ NSColor *ThemeColor(NSString *key) {
     if (colors[key]) {
         return colors[key];
     }
-    NSColor *tint = CarbonTint();
+    NSColor *tint = AppKitTint();
     colors[key] = [NSColor colorWithName:nil
                          dynamicProvider:^NSColor *(NSAppearance *appearance) {
                              static NSMutableDictionary *palettes = [NSMutableDictionary dictionary];
@@ -191,7 +191,7 @@ NSImage *ThemeIcon(NSString *name) {
     static NSMutableDictionary *icons = [NSMutableDictionary dictionary];
     if (!icons[name]) {
         icons[name] =
-            [NSImage imageWithSize:NSMakeSize(carbon::iconSize, carbon::iconSize)
+            [NSImage imageWithSize:NSMakeSize(appkit::iconSize, appkit::iconSize)
                            flipped:NO
                     drawingHandler:^BOOL(NSRect rect) {
                         static NSMutableDictionary *images = [NSMutableDictionary dictionary];

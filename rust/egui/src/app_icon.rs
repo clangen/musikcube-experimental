@@ -1,7 +1,7 @@
 use eframe::egui;
 
 pub fn window_icon() -> egui::IconData {
-    /* Carbon's icon_256x256.png already includes the Dock margin. embed a
+    /* AppKit's icon_256x256.png already includes the Dock margin. embed a
     copy so other platforms can build without AppKit. */
     eframe::icon_data::from_png_bytes(include_bytes!("../assets/musikcube.png"))
         .expect("the embedded musikcube icon must be a valid PNG")

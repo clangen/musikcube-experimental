@@ -440,7 +440,7 @@ static void waitFor(Browser *app, const char *what, bool (^ready)(void)) {
                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:.025]];
     }
     if (!ready()) {
-        fprintf(stderr, "Carbon status: %s; tracks: %ld\n", app->status.stringValue.UTF8String,
+        fprintf(stderr, "AppKit status: %s; tracks: %ld\n", app->status.stringValue.UTF8String,
                 app->tracks.numberOfRows);
         check(false, what);
     }
@@ -460,7 +460,7 @@ static bool dropRows(Browser *app, NSTableView *source, NSIndexSet *indexes, NST
          draggingSession:(NSDraggingSession *)drop
         willBeginAtPoint:NSZeroPoint
            forRowIndexes:indexes];
-    bool queueTarget = target == app->sidebar && row == carbon::queueRow;
+    bool queueTarget = target == app->sidebar && row == appkit::queueRow;
     if (queueTarget) {
         auto operation = [app tableView:target
                            validateDrop:(id<NSDraggingInfo>)drop
@@ -522,7 +522,7 @@ static bool playlistInSection(Browser *app, NSString *name, bool nested) {
     bool inPlaylists = false;
     bool found = false;
     for (const auto &row : app->sourcePaneRows) {
-        if (row.kind == SourcePaneRow::Heading && row.index == carbon::playlistHeading) {
+        if (row.kind == SourcePaneRow::Heading && row.index == appkit::playlistHeading) {
             inPlaylists = true;
         }
         if (row.kind == SourcePaneRow::Playlist && [row.title isEqual:name] && row.indented == nested) {
@@ -726,7 +726,7 @@ static void checkSmartPlaylists(Browser *app, bool interactive) {
           "refresh preserves edits");
     [sheet() layoutIfNeeded];
     /* macOS composites attached sheets into their parent for window captures. */
-    captureWindow(interactive ? app->window : sheet(), getenv("CARBON_SMART_PNG"), interactive);
+    captureWindow(interactive ? app->window : sheet(), getenv("APPKIT_SMART_PNG"), interactive);
     click(@"smartSave");
     created(@"Smart source", 3);
     check(app->source == 0 && app->playlist == identity && [app selectedPlaylist]->sourceId == 0,
@@ -1035,7 +1035,7 @@ static void checkTransportButton(Browser *app, BOOL glass) {
     NSButton *button = app->shuffleButton;
     auto paint = [&] {
         return render(button, button.bounds, ^{
-            carbon::ControlStyle::current().drawButton(button, NO);
+            appkit::ControlStyle::current().drawButton(button, NO);
         });
     };
     button.state = NSControlStateValueOn;
@@ -1519,7 +1519,7 @@ static void checkLibraryScrolling(Browser *app) {
     check([sidebarTitle(app, parent + 1) isEqual:@"Playlist 2"] &&
               [sidebarTitle(app, parent + 2) isEqual:@"Playlist 10"],
           "remote source playlists expand immediately in natural order");
-    [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::allTracksRow] byExtendingSelection:NO];
+    [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::allTracksRow] byExtendingSelection:NO];
     [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:parent + 1] byExtendingSelection:NO];
     auto idBefore = app->playlist;
     auto oldCreate = [app creationMenu:[app->sidebar addButtonForSource:0]].itemArray.firstObject;
@@ -1535,7 +1535,7 @@ static void checkLibraryScrolling(Browser *app) {
                app->sourcePaneRows.at(app->sidebar.selectedRow).indented &&
                playlistInSection(app, @"Playlist 2", false);
     });
-    [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::allTracksRow] byExtendingSelection:NO];
+    [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::allTracksRow] byExtendingSelection:NO];
     waitForHome();
 }
 
@@ -1560,7 +1560,7 @@ static void checkTheme(Browser *app) {
               "the column separator ends inside the header without dark gaps");
         check(!matchesColor([heading colorAtX:divider y:heading.pixelsHigh / 2], track),
               "the column separator stays visible between headings");
-        if (CarbonThemeIndex() == 2) {
+        if (AppKitThemeIndex() == 2) {
             auto brightness = [](NSColor *color) {
                 return [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace].brightnessComponent;
             };
@@ -1595,7 +1595,7 @@ static void checkTheme(Browser *app) {
         NSSliderCell *cell = slider.cell;
         NSInteger center = NSMidX([cell knobRectFlipped:slider.flipped]);
         [slider.effectiveAppearance performAsCurrentDrawingAppearance:^{
-            NSString *thumb = CarbonThemeIndex() == 1 ? @"surface" : @"mutedForeground";
+            NSString *thumb = AppKitThemeIndex() == 1 ? @"surface" : @"mutedForeground";
             check(matchesColor([bitmap colorAtX:center y:bitmap.pixelsHigh / 2], ThemeColor(thumb)) &&
                       matchesColor([bitmap colorAtX:center + 3 y:bitmap.pixelsHigh / 2 + 5], ThemeColor(thumb)),
                   "rectangular slider thumbs stay light in all themes");
@@ -1829,14 +1829,14 @@ static void checkSettingsMenu(Browser *app) {
     check(accent.blueComponent > accent.redComponent &&
               rowHasColor(app->sidebar, app->sidebar.selectedRow, @"accent", 0),
           "dark Sources selection has a blue accent band");
-    if (CarbonSupportsGlass()) {
+    if (AppKitSupportsGlass()) {
         choose(@"Appearance", @"Liquid Glass");
         checkGlassThumbs(app, @"foreground");
         checkTransportButton(app, YES);
         checkGlassTint(app, NO);
         checkGlassPanes(app);
         check(rowHasColor(app->sidebar, app->sidebar.selectedRow, @"accent",
-                          carbon::ControlStyle::current().sidebarInset + 3),
+                          appkit::ControlStyle::current().sidebarInset + 3),
               "the glass selection keeps the blue Sources accent");
         choose(@"Appearance", @"Light");
         checkGlassTint(app, YES);
@@ -1854,7 +1854,7 @@ static void checkSettingsMenu(Browser *app) {
               app->appearanceChoice.indexOfSelectedItem == 3,
           "the menu and appearance panel share the selected theme");
     checkTheme(app);
-    if (CarbonSupportsGlass()) {
+    if (AppKitSupportsGlass()) {
         NSButton *glass = (NSButton *)findControl(app->settingsPanel.contentView, @"liquidGlass");
         check(glass && !glass.state && !entry(@"Appearance", @"Liquid Glass").state &&
                   app->tabBackdrop.hidden && app->sidebarBackdrop.hidden && app->playbackBackdrop.hidden &&
@@ -1876,7 +1876,7 @@ static void checkSettingsMenu(Browser *app) {
         check([pane colorAtX:4 y:4].alphaComponent > 0,
               "redrawing the track list leaves the glass status strip visible");
         check(rowHasColor(app->sidebar, app->sidebar.selectedRow, @"surface",
-                          carbon::ControlStyle::current().sidebarInset + 3),
+                          appkit::ControlStyle::current().sidebarInset + 3),
               "the light glass selection uses the same surface as the solid Sources selection");
         checkGlassPanes(app);
         check(glass.state && entry(@"Appearance", @"Liquid Glass").state &&
@@ -1989,7 +1989,7 @@ static void closeTab(Browser *app, NSInteger index) {
 
 static void checkConnections(TestBrowser *test, bool interactive) {
     Browser *app = test;
-    NSDictionary *prefs = carbon::Preferences();
+    NSDictionary *prefs = appkit::Preferences();
     auto field = [&](NSString *key) {
         NSControl *control = findControl(app->window.attachedSheet.contentView, key);
         check(control != nil, key.UTF8String);
@@ -2050,7 +2050,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
     check(libraryTabs(app).selectedSegment == 0 && libraryTabs(app).segmentCount == 1 &&
               !app->window.attachedSheet,
           "a saved server does not override Local on startup");
-    NSArray *saved = prefs[@"CarbonConnections"];
+    NSArray *saved = prefs[@"Connections"];
     check(saved.count == 1 && [saved[0][@"password"] isEqual:@"test-only"] && !prefs[@"ServerPassword"],
           "the original server and password migrate into a single saved profile");
     openEditor();
@@ -2069,7 +2069,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
     type(@"password", @"discard");
     toggle(0);
     finish(@"cancel");
-    check(!app->remoteTabs.count && [saved isEqual:prefs[@"CarbonConnections"]],
+    check(!app->remoteTabs.count && [saved isEqual:prefs[@"Connections"]],
           "cancel discards connection and credential changes");
     openEditor();
     toggle(0);
@@ -2155,7 +2155,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
     toggle(0);
     type(@"password", @"");
     finish(@"apply");
-    check([[prefs[@"CarbonConnections"] firstObject][@"password"] length] == 0 && !app->remoteTabs.count,
+    check([[prefs[@"Connections"] firstObject][@"password"] length] == 0 && !app->remoteTabs.count,
           "save credentials without connecting");
     check(message.hidden && reconnect.hidden && !app->sidebar.hiddenOrHasHiddenAncestor &&
               !app->tracks.hiddenOrHasHiddenAncestor,
@@ -2168,7 +2168,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
     respond(app->window.attachedSheet, NSAlertFirstButtonReturn);
     check(list().numberOfRows == 0 && !field(@"host").enabled, "removing the last row clears the editor");
     finish(@"apply");
-    check(![prefs[@"CarbonConnections"] count], "apply removes the saved profile");
+    check(![prefs[@"Connections"] count], "apply removes the saved profile");
 
     auto configure = [&](NSString *name, const char *portKey, const char *passwordKey) {
         type(@"name", name);
@@ -2179,27 +2179,27 @@ static void checkConnections(TestBrowser *test, bool interactive) {
               "a new connection can be filled in from top to bottom");
     };
     openEditor();
-    configure(@"Studio", "CARBON_TEST_STUDIO_PORT", "CARBON_TEST_STUDIO_PASSWORD");
+    configure(@"Studio", "APPKIT_TEST_STUDIO_PORT", "APPKIT_TEST_STUDIO_PASSWORD");
     press(@"playback");
     check(!field(@"transcode").enabled && !field(@"bitrate").enabled && !field(@"format").enabled,
           "controlling server playback disables stream settings");
     press(@"new");
-    configure(@"studio", "CARBON_TEST_HOME_PORT", "CARBON_TEST_HOME_PASSWORD");
+    configure(@"studio", "APPKIT_TEST_HOME_PORT", "APPKIT_TEST_HOME_PASSWORD");
     check(!field(@"apply").enabled, "duplicate names disable saving");
     type(@"name", @"Home");
-    type(@"http", Text(getenv("CARBON_TEST_HOME_AUDIO_PORT")));
+    type(@"http", Text(getenv("APPKIT_TEST_HOME_AUDIO_PORT")));
     check(field(@"transcode").enabled && popup(@"transcode").selectedTag == MC_REMOTE_TRANSCODE_ORIGINAL,
           "new profiles default to streaming original files");
     toggle(1);
     select(0);
     check([field(@"name").stringValue isEqual:@"Studio"] &&
-              [field(@"password").stringValue isEqual:Text(getenv("CARBON_TEST_STUDIO_PASSWORD"))],
+              [field(@"password").stringValue isEqual:Text(getenv("APPKIT_TEST_STUDIO_PASSWORD"))],
           "selecting another row preserves edits and keeps credentials separate");
     finish(@"apply");
     waitFor(app, "connect only the checked server", ^bool {
         return !app->pendingRemote && [app browsingRemote] && app->rows.list && !app->sources.empty();
     });
-    check(app->remoteTabs.count == 1 && [prefs[@"CarbonConnections"] count] == 2 &&
+    check(app->remoteTabs.count == 1 && [prefs[@"Connections"] count] == 2 &&
               app->playback->Status().destination == MC_PLAYBACK_DESTINATION_REMOTE,
           "Studio controls its server");
     for (NSString *name in @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]) {
@@ -2207,7 +2207,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         for (BOOL bottom : {YES, NO}) {
             [app dockTabsAtBottom:bottom];
             checkLibraryTabs(app);
-            if (CarbonSupportsGlass()) {
+            if (AppKitSupportsGlass()) {
                 [app toggleLiquidGlass:nil];
                 checkLibraryTabs(app);
                 [app toggleLiquidGlass:nil];
@@ -2245,7 +2245,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
     openEditor();
     type(@"http", @"7999");
     check(!field(@"password").stringValue.length, "changing a live endpoint clears its password");
-    type(@"password", Text(getenv("CARBON_TEST_STUDIO_PASSWORD")));
+    type(@"password", Text(getenv("APPKIT_TEST_STUDIO_PASSWORD")));
     finish(@"apply");
     waitFor(app, "reconnect the edited endpoint", ^bool {
         return !app->pendingRemote && app->activeRemote && app->activeRemote != studio;
@@ -2270,8 +2270,8 @@ static void checkConnections(TestBrowser *test, bool interactive) {
     dragLibraryTab(app, 1, 2);
     openEditor();
     select(1);
-    type(@"ws", Text(getenv("CARBON_TEST_HOME_PORT")));
-    type(@"password", Text(getenv("CARBON_TEST_HOME_PASSWORD")));
+    type(@"ws", Text(getenv("APPKIT_TEST_HOME_PORT")));
+    type(@"password", Text(getenv("APPKIT_TEST_HOME_PASSWORD")));
     finish(@"apply");
     waitFor(app, "connect Home", ^bool {
         return !app->pendingRemote && libraryTabs(app).selectedSegment == 2 && app->rows.list;
@@ -2333,7 +2333,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
     waitFor(app, "Home tracks ready for streaming", ^bool {
         return app->rows.count == 150 && !app->rows.pending;
     });
-    check(dropRows(app, app->tracks, [NSIndexSet indexSetWithIndex:0], app->sidebar, carbon::queueRow),
+    check(dropRows(app, app->tracks, [NSIndexSet indexSetWithIndex:0], app->sidebar, appkit::queueRow),
           "streaming adds to the local queue");
     toggleHomePlayback();
     waitFor(app, "Home controls its server", ^bool {
@@ -2341,9 +2341,9 @@ static void checkConnections(TestBrowser *test, bool interactive) {
                app->rows.count == 150 && !app->rows.pending;
     });
     check(dropRows(app, app->tracks, [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(1, 2)], app->sidebar,
-                   carbon::queueRow),
+                   appkit::queueRow),
           "add two tracks to Home's server queue");
-    [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::queueRow] byExtendingSelection:NO];
+    [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::queueRow] byExtendingSelection:NO];
     expectQueue(home, 2, "Home shows its two server tracks");
     check([libraryTabs(app) imageForSegment:2] == ThemeIcon(@"network-server"),
           "Home switches to the server icon when it controls playback");
@@ -2375,7 +2375,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
     check([libraryTabs(app) imageForSegment:2] == ThemeIcon(@"network-live"),
           "Home switches back to the streaming icon");
     clearQueue(app);
-    [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::allTracksRow] byExtendingSelection:NO];
+    [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::allTracksRow] byExtendingSelection:NO];
 
     auto tabMenu = [&](CGFloat x) {
         MiddleClick *event = [MiddleClick new];
@@ -2475,7 +2475,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
     closeTab(app, 1);
     respond(app->window, NSAlertFirstButtonReturn);
     check(![app browsingRemote] && libraryTabs(app).segmentCount == 1 &&
-              [prefs[@"CarbonConnections"] count] == 2,
+              [prefs[@"Connections"] count] == 2,
           "closing the active tab returns to Local and preserves saved servers");
     openEditor();
     toggle(0);
@@ -2541,7 +2541,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         const bool restoreLocal = std::string_view(fixture) == "--restore-local";
         mouseEvents = [NSMutableArray array];
         NSApplication *application = TestApplication.sharedApplication;
-        const bool interactive = [NSProcessInfo.processInfo.environment[@"CARBON_TEST_INTERACTIVE"] boolValue];
+        const bool interactive = [NSProcessInfo.processInfo.environment[@"APPKIT_TEST_INTERACTIVE"] boolValue];
         const auto policy =
             interactive ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyProhibited;
         [application setActivationPolicy:policy];
@@ -2574,10 +2574,10 @@ static void checkConnections(TestBrowser *test, bool interactive) {
               "long running times show weeks and remaining days, hours, minutes and seconds");
         /* an unused loopback endpoint lets the real session fail without a server. */
         if (!restoreRemote && !restoreLocal) {
-            carbon::SetPreference(@"ServerHost", @"127.0.0.1");
-            carbon::SetPreference(@"RemoteLibrarySelected", @(NO));
-            carbon::SetPreference(@"WebSocketPort", @"1");
-            carbon::SetPreference(@"ServerPassword", @"test-only");
+            appkit::SetPreference(@"ServerHost", @"127.0.0.1");
+            appkit::SetPreference(@"RemoteLibrarySelected", @(NO));
+            appkit::SetPreference(@"WebSocketPort", @"1");
+            appkit::SetPreference(@"ServerPassword", @"test-only");
         }
         TestBrowser *test = [TestBrowser new];
         Browser *app = test;
@@ -2591,8 +2591,8 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         if (restoreRemote || restoreLocal) {
             check(app->transportContent.arrangedSubviews.lastObject == app->transportButtons,
                   "the flipped transport layout survives restart");
-            if (CarbonSupportsGlass() && restoreRemote) {
-                check(!CarbonLiquidGlass() && app->sidebarBackdrop.hidden,
+            if (AppKitSupportsGlass() && restoreRemote) {
+                check(!AppKitLiquidGlass() && app->sidebarBackdrop.hidden,
                       "an explicit Liquid Glass opt-out survives restart");
                 [app toggleLiquidGlass:nil];
             }
@@ -2603,7 +2603,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
                        app->dockView.hidden == restoreRemote;
             });
             if (restoreLocal) {
-                [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::queueRow]
+                [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::queueRow]
                           byExtendingSelection:NO];
                 waitFor(app, "restored queue keeps an unresolved track before Home connects", ^bool {
                     return app->rows.count == 1 && !app->rows.list->Id(0) &&
@@ -2625,7 +2625,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
                       [app browsingRemote] == restoreRemote,
                   "background connections preserve the last active tab");
             [app->window layoutIfNeeded];
-            if (CarbonSupportsGlass()) {
+            if (AppKitSupportsGlass()) {
                 checkGlassPanes(app);
             }
             check(app->root.arrangedSubviews.lastObject == app->libraryBar.superview &&
@@ -2640,7 +2640,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
                     return app->showingQueue && [trackCell(app, @"Library", 0) isEqual:@"Home"] &&
                            [trackCell(app, @"Title", 0) isEqual:@"Song 123"];
                 });
-                [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::allTracksRow]
+                [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::allTracksRow]
                           byExtendingSelection:NO];
             }
             /* switching to the second server after launch must reuse its live session. */
@@ -2687,9 +2687,9 @@ static void checkConnections(TestBrowser *test, bool interactive) {
                 return !app->rows.pending && app->rows.count == 1 &&
                        [trackCell(app, @"Title", 0) isEqual:@"Song 123"];
             });
-            check(dropRows(app, app->tracks, first, app->sidebar, carbon::queueRow), "queue Home track");
+            check(dropRows(app, app->tracks, first, app->sidebar, appkit::queueRow), "queue Home track");
             if (restoreLocal) {
-                [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::queueRow]
+                [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::queueRow]
                           byExtendingSelection:NO];
                 check([trackCell(app, @"Library", 0) isEqual:@"Home"], "streaming library name");
             }
@@ -2700,13 +2700,13 @@ static void checkConnections(TestBrowser *test, bool interactive) {
             if (restoreLocal) {
                 check(app->showingQueue && [trackCell(app, @"Library", 0) isEqual:@"Home"],
                       "switching libraries keeps the queue visible");
-                [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::allTracksRow]
+                [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::allTracksRow]
                           byExtendingSelection:NO];
                 waitFor(app, "matching track in Local", ^bool {
                     return !app->rows.pending && app->rows.count == 1;
                 });
-                check(dropRows(app, app->tracks, first, app->sidebar, carbon::queueRow), "append Local track");
-                [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::queueRow]
+                check(dropRows(app, app->tracks, first, app->sidebar, appkit::queueRow), "append Local track");
+                [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::queueRow]
                           byExtendingSelection:NO];
                 waitFor(app, "both tracks have metadata", ^bool {
                     return app->rows.count == 2 && [trackCell(app, @"Title", 0) isEqual:@"Song 123"] &&
@@ -2809,9 +2809,9 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         check(NSContainsRect(trackPane.bounds, trackPane.visibleRect) &&
                   NSContainsRect(app->dockView.bounds, app->dockView.visibleRect),
               "the track background and splitters cannot paint over adjacent panes or tabs");
-        check(!NSApp.appearance && CarbonLiquidGlass() == CarbonSupportsGlass(),
+        check(!NSApp.appearance && AppKitLiquidGlass() == AppKitSupportsGlass(),
               "a fresh profile follows the system and enables Liquid Glass where supported");
-        if (CarbonSupportsGlass()) {
+        if (AppKitSupportsGlass()) {
             checkGlassPanes(app);
             /* exercise the solid layout before switching themes and effects. */
             [app toggleLiquidGlass:nil];
@@ -2838,10 +2838,10 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         check(app->visualizerChoice.numberOfItems == api::ListVisualizers(*app->core).size(),
               "visualizer selector lists installed providers");
         check(app->sidebar.rowHeight == 26, "source rows match WTL height");
-        NSRect searchSlot = [app->sidebar rectOfRow:carbon::searchRow];
+        NSRect searchSlot = [app->sidebar rectOfRow:appkit::searchRow];
         check(NSHeight(searchSlot) == app->sidebar.rowHeight && NSContainsRect(searchSlot, app->search.frame),
               "search occupies one normal sidebar row");
-        check([sidebarTitle(app, carbon::searchRow) isEqual:@"Search..."] && app.showsSearchPrompt,
+        check([sidebarTitle(app, appkit::searchRow) isEqual:@"Search..."] && app.showsSearchPrompt,
               "the sidebar draws the empty search prompt");
         auto searchFill = [&] {
             NSBitmapImageRep *bitmap = render(app->search, app->search.bounds, ^{
@@ -3188,7 +3188,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         NSColor *accent = [stripe colorAtX:0 y:middle];
         check([accent isEqual:[stripe colorAtX:11 y:middle]] && ![accent isEqual:[stripe colorAtX:12 y:middle]],
               "the source selection band spans exactly 12 display pixels");
-        captureWindow(app->window, getenv("CARBON_WINDOW_PNG"), interactive);
+        captureWindow(app->window, getenv("APPKIT_WINDOW_PNG"), interactive);
         [app resetLayout:nil];
         [app->window layoutIfNeeded];
         NSSize playSize = app->playButton.frame.size;
@@ -3364,7 +3364,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
             return app->panes[2].numberOfRows == 2 && !app->categoryStates[2].pages.empty();
         });
         check(app->playback->ClearQueue() == MC_OK, "clear queue for category drop");
-        check(dropRows(app, app->panes[2], [NSIndexSet indexSetWithIndex:1], app->sidebar, carbon::queueRow),
+        check(dropRows(app, app->panes[2], [NSIndexSet indexSetWithIndex:1], app->sidebar, appkit::queueRow),
               "drop the filtered album onto Now Playing");
         waitFor(app, "album drop respects the search and leaves the library visible", ^bool {
             auto current = app->playback->Queue();
@@ -3492,7 +3492,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
                   std::abs(NSMinX(app->transportButtons.frame) - NSMaxX(display.frame) - 12) <= 1 &&
                   app->art.contents && app->playButton.state,
               "flipping during playback keeps the cover on the far left and the controls active");
-        captureWindow(app->window, getenv("CARBON_FLIPPED_PNG"), interactive);
+        captureWindow(app->window, getenv("APPKIT_FLIPPED_PNG"), interactive);
         [app toggleTransportControls:nil];
         [app->window layoutIfNeeded];
 
@@ -3620,13 +3620,13 @@ static void checkConnections(TestBrowser *test, bool interactive) {
               "distinct entry identity");
         check(app->playback->ClearQueue() == MC_OK, "start with an empty queue");
         check(dropRows(app, app->sidebar, [NSIndexSet indexSetWithIndex:playlistRow], app->sidebar,
-                       carbon::queueRow),
+                       appkit::queueRow),
               "drag a playlist onto Now Playing");
         waitFor(app, "playlist drop includes duplicates outside the search", ^bool {
             auto current = app->playback->Queue();
             return current && current->Size() == 3 && !app->editing;
         });
-        [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::queueRow] byExtendingSelection:NO];
+        [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::queueRow] byExtendingSelection:NO];
         check([trackCell(app, @"Library", 0) isEqual:@"Local"],
               "show the queue's library before metadata arrives");
         app->tracks.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:@"Title" ascending:YES] ];
@@ -3686,13 +3686,13 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         });
         check(app->rows.list->PlaylistTrackId(0) == secondOccurrence,
               "removing a sorted row preserves the other occurrence");
-        [app->sidebar scrollRowToVisible:carbon::searchRow];
+        [app->sidebar scrollRowToVisible:appkit::searchRow];
         [app->window makeFirstResponder:app->tracks];
         check(!app->search.bezeled && std::abs(searchFill() - 0.5) < 0.01,
               "a saved filter keeps a half-opacity background");
         auto previousPlaylist = app->playlist;
         click(app->search, NSMakePoint(NSMidX(app->search.bounds), NSMidY(app->search.bounds)));
-        check(!app->playlist && app->sidebar.selectedRow == carbon::allTracksRow && app->search.bezeled &&
+        check(!app->playlist && app->sidebar.selectedRow == appkit::allTracksRow && app->search.bezeled &&
                   app->dockView.showsCategories && app->search.currentEditor && app->search.alphaValue == 1,
               "clicking search leaves a playlist and focuses the library search");
         waitFor(app, "library search reapplies the entered query", ^bool {
@@ -3704,22 +3704,22 @@ static void checkConnections(TestBrowser *test, bool interactive) {
               "one Escape releases the field editor after clicking search");
         check(app->playlist == previousPlaylist && app->sidebar.selectedRow == playlistRow,
               "Escape restores the playlist selected before search");
-        [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:carbon::queueRow] byExtendingSelection:NO];
+        [app->sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:appkit::queueRow] byExtendingSelection:NO];
         check(app->showingQueue && !app->dockView.showsCategories, "queue selected before Find");
         [app find:nil];
-        check(!app->showingQueue && app->sidebar.selectedRow == carbon::allTracksRow &&
+        check(!app->showingQueue && app->sidebar.selectedRow == appkit::allTracksRow &&
                   app->dockView.showsCategories && app->search.currentEditor && app->search.alphaValue == 1,
               "Find leaves Now Playing and focuses the library search");
         [app->search.currentEditor insertText:@"query"];
         sendKey(app->search.window, @"\e", 0, kVK_Escape);
-        check(app->showingQueue && app->sidebar.selectedRow == carbon::queueRow && !app->search.currentEditor &&
+        check(app->showingQueue && app->sidebar.selectedRow == appkit::queueRow && !app->search.currentEditor &&
                   app->window.firstResponder == app->sidebar,
               "Escape restores Now Playing after Find");
         [app find:nil];
         [app->window makeFirstResponder:app->sidebar];
         [app find:nil];
         sendKey(app->search.window, @"\e", 0, kVK_Escape);
-        check(!app->search.currentEditor && app->sidebar.selectedRow == carbon::allTracksRow &&
+        check(!app->search.currentEditor && app->sidebar.selectedRow == appkit::allTracksRow &&
                   app->window.firstResponder == app->sidebar,
               "leaving an empty search discards its old selection");
         click(app->search, NSMakePoint(NSMidX(app->search.bounds), NSMidY(app->search.bounds)));
@@ -3805,7 +3805,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         check(firstRow >= 0 && app->sourcePaneRows[firstRow].childCount == 1 &&
                   !app->sourcePaneRows[firstRow].expanded,
               "eager metadata supplies a collapsed branch");
-        if (CarbonSupportsGlass()) {
+        if (AppKitSupportsGlass()) {
             [app toggleLiquidGlass:nil];
             check(std::abs(searchFill() - 0.5) < 0.01, "glass preserves the accepted search pill");
             sidebarTestTime = 1;
@@ -3829,12 +3829,12 @@ static void checkConnections(TestBrowser *test, bool interactive) {
             check(std::abs(add.alphaValue - .5) < .01 && std::abs(alpha(firstRow, 8) - .02) < .008,
                   "the row and its add button fade in together");
             frameAt(.11);
-            CGFloat selectedAlpha = alpha(carbon::allTracksRow, 8);
+            CGFloat selectedAlpha = alpha(appkit::allTracksRow, 8);
             check(add.alphaValue == 1 && std::abs(alpha(firstRow, 8) - .04) < .008 &&
                       (std::abs(selectedAlpha - .90) < .01 || std::abs(selectedAlpha - .30) < .01),
                   "glass hover and selection use their theme opacities");
             check(std::abs(alpha(firstRow, 36, 1) - .04) < .008 && alpha(firstRow, 6, 4) < .015 &&
-                      std::abs(alpha(carbon::allTracksRow, 36, 1) - selectedAlpha) < .01,
+                      std::abs(alpha(appkit::allTracksRow, 36, 1) - selectedAlpha) < .01,
                   "glass hover reaches the selection's top edge and follows its rounded corner");
             [sourceTable mouseDown:mouseEvent(sourceTable, NSEventTypeLeftMouseDown, point)];
             frameAt(.11 + .0675);
@@ -3844,7 +3844,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
             [sourceTable mouseDown:mouseEvent(sourceTable, NSEventTypeLeftMouseDown, point)];
             check(NSHeight([sourceTable rectOfRow:firstRow + 1]) == 13, "reversing preserves the visible clip");
             frameAt(.22);
-            check(std::abs(alpha(carbon::allTracksRow, 8) - selectedAlpha / 2) < .02 &&
+            check(std::abs(alpha(appkit::allTracksRow, 8) - selectedAlpha / 2) < .02 &&
                       std::abs(alpha(firstRow, 8) - selectedAlpha / 2) < .03,
                   "selection crossfades in place even while reversing a branch");
             frameAt(.34);
@@ -3875,7 +3875,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         clickSource(0);
         check(playlistInSection(app, @"Source test", true) && app->rows.generation == version,
               "a repeated click reopens only the branch");
-        if (CarbonSupportsGlass()) {
+        if (AppKitSupportsGlass()) {
             auto checkAddButtons = [&](CGFloat inset) {
                 NSRect row = [app->sidebar rectOfRow:app->sidebar.selectedRow];
                 NSRect add = [app->sidebar addButtonForSource:owner].frame;
@@ -4053,7 +4053,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         if (interactive) {
             [app->visualizerButton performClick:nil];
             check(app->visualizerButton.state, "transport visualizer button shows active");
-            check(api::HideVisualizer(*app->core) == MC_OK, "visualizer closes independently of Carbon");
+            check(api::HideVisualizer(*app->core) == MC_OK, "visualizer closes independently of AppKit");
             waitFor(app, "transport visualizer button clears after external close", ^{
                 return !app->visualizerButton.state;
             });
@@ -4097,7 +4097,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         });
         check(!app->playbackRemote && app->playback->Status().destination == MC_PLAYBACK_DESTINATION_LOCAL,
               "browsing Local releases Office immediately");
-        check(dropRows(app, app->panes[2], [NSIndexSet indexSetWithIndex:1], app->sidebar, carbon::queueRow),
+        check(dropRows(app, app->panes[2], [NSIndexSet indexSetWithIndex:1], app->sidebar, appkit::queueRow),
               "Local can queue categories immediately after leaving Office");
         for (NSInteger row = 0; row < app->sidebar.numberOfRows; ++row) {
             if ([sidebarTitle(app, row) isEqual:@"Encore"]) {
@@ -4146,7 +4146,7 @@ static void checkConnections(TestBrowser *test, bool interactive) {
         check(!app->remoteTabs.count && !app->activeRemote && !app->playbackRemote,
               "quit releases remote tabs");
         check(!app->window.visible && !onScreen(), "quit removes the library window from the screen");
-        puts("Carbon native library checks passed");
+        puts("AppKit native library checks passed");
     }
     return 0;
 }

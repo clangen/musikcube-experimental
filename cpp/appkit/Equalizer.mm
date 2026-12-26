@@ -58,8 +58,8 @@ api::EqualizerGains gainsFor(const mc_equalizer_state &state, size_t preset) {
             labelWithString:hz >= hertzPerKhz ? [NSString stringWithFormat:@"%.2gk", hz / hertzPerKhz]
                                               : [NSString stringWithFormat:@"%u", hz]];
         NSSlider *slider = [NSSlider sliderWithValue:0
-                                            minValue:-carbon::maxGainDb
-                                            maxValue:carbon::maxGainDb
+                                            minValue:-appkit::maxGainDb
+                                            maxValue:appkit::maxGainDb
                                               target:self
                                               action:@selector(gain:)];
         slider.vertical = YES;

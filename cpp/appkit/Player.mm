@@ -42,7 +42,7 @@ static NSMenu *submenu(NSMenu *parent, NSString *title) {
 }
 - (void)drawBarInside:(NSRect)rect flipped:(BOOL)flipped {
     CGFloat center = NSMidX([self knobRectFlipped:flipped]);
-    carbon::ControlStyle::current().drawTrack(self.controlView.bounds, center, self.enabled);
+    appkit::ControlStyle::current().drawTrack(self.controlView.bounds, center, self.enabled);
 }
 - (void)drawKnob:(NSRect)knob {
     NSRect thumb = NSMakeRect(NSMidX(knob) - thumbWidth / 2, NSMidY(self.controlView.bounds) - thumbHeight / 2,
@@ -51,7 +51,7 @@ static NSMenu *submenu(NSMenu *parent, NSString *title) {
     NSString *match =
         [appearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
     BOOL dark = [match isEqual:NSAppearanceNameDarkAqua];
-    carbon::ControlStyle::current().drawThumb(thumb, dark, self.highlighted);
+    appkit::ControlStyle::current().drawThumb(thumb, dark, self.highlighted);
 }
 @end
 
@@ -110,7 +110,7 @@ only playback and visualizer updates should change the selected state. */
     self.needsDisplay = YES;
 }
 - (void)drawRect:(NSRect)dirty {
-    carbon::ControlStyle::current().drawButton(self, hovering);
+    appkit::ControlStyle::current().drawButton(self, hovering);
 }
 @end
 static NSButton *button(Browser *owner, NSString *symbol, NSString *name, SEL action, NSInteger tag = 0) {
@@ -125,7 +125,7 @@ static NSButton *button(Browser *owner, NSString *symbol, NSString *name, SEL ac
 void Confirm(NSWindow *window, NSAlert *alert, NSString *action, void (^accept)(void)) {
     [alert addButtonWithTitle:action];
     [alert addButtonWithTitle:@"Cancel"];
-#ifdef CARBON_TEST
+#ifdef APPKIT_TEST
     PrepareBackgroundWindow(alert.window);
 #endif
     [alert beginSheetModalForWindow:window
@@ -232,7 +232,7 @@ static constexpr NSTimeInterval coverTransition = 0.18;
     }
 }
 - (BOOL)transportControlsFlipped {
-    return [carbon::Preferences()[flipPreference] boolValue];
+    return [appkit::Preferences()[flipPreference] boolValue];
 }
 - (void)positionTransportButtons {
     /* move just the grid. the artwork and timeline keep their views and constraints. */
@@ -245,7 +245,7 @@ static constexpr NSTimeInterval coverTransition = 0.18;
 }
 - (void)toggleTransportControls:(id)sender {
     BOOL flipped = !self.transportControlsFlipped;
-    carbon::SetPreference(flipPreference, @(flipped));
+    appkit::SetPreference(flipPreference, @(flipped));
     flipTransportChoice.state = flipped;
     [self positionTransportButtons];
 }
@@ -269,13 +269,13 @@ static constexpr NSTimeInterval coverTransition = 0.18;
     seek.focusRingType = NSFocusRingTypeNone;
     seek.continuous = NO;
     clockLabel = [NSTextField labelWithString:@"0:00"];
-    clockLabel.font = [NSFont monospacedDigitSystemFontOfSize:carbon::secondaryFontSize
+    clockLabel.font = [NSFont monospacedDigitSystemFontOfSize:appkit::secondaryFontSize
                                                        weight:NSFontWeightRegular];
     durationLabel = [NSTextField labelWithString:@"0:00"];
     durationLabel.font = clockLabel.font;
     credits = [NSTextField labelWithString:@""];
     credits.lineBreakMode = NSLineBreakByTruncatingTail;
-    credits.font = [NSFont systemFontOfSize:carbon::secondaryFontSize];
+    credits.font = [NSFont systemFontOfSize:appkit::secondaryFontSize];
     credits.hidden = YES;
     NSStackView *timeline = stack(@[ clockLabel, seek, durationLabel ], NO);
     playButton =
@@ -392,7 +392,7 @@ static constexpr NSTimeInterval coverTransition = 0.18;
     NSMenu *layout = submenu(menu, @"Layout");
     item(layout, @"Genre Pane", self, @selector(toggleGenres:)).state = dockView.showsGenres;
     BOOL right = dockView.sourcesRight;
-    BOOL top = [carbon::Preferences()[@"PlaybackAtTop"] boolValue];
+    BOOL top = [appkit::Preferences()[@"PlaybackAtTop"] boolValue];
     item(layout, @"Dock Sources on Right", self, @selector(positionPane:), @"",
          right ? SourcesLeft : SourcesRight)
         .state = right;
@@ -406,13 +406,13 @@ static constexpr NSTimeInterval coverTransition = 0.18;
     item(layout, @"Reset Layout", self, @selector(resetLayout:));
 
     NSMenu *appearance = submenu(menu, @"Appearance");
-    for (NSString *name in CarbonThemes()) {
+    for (NSString *name in AppKitThemes()) {
         item(appearance, name, self, @selector(chooseTheme:), @"", appearance.numberOfItems);
     }
-    [appearance itemAtIndex:CarbonThemeIndex()].state = NSControlStateValueOn;
+    [appearance itemAtIndex:AppKitThemeIndex()].state = NSControlStateValueOn;
     [appearance addItem:NSMenuItem.separatorItem];
-    if (CarbonSupportsGlass()) {
-        item(appearance, @"Liquid Glass", self, @selector(toggleLiquidGlass:)).state = CarbonLiquidGlass();
+    if (AppKitSupportsGlass()) {
+        item(appearance, @"Liquid Glass", self, @selector(toggleLiquidGlass:)).state = AppKitLiquidGlass();
     }
     item(appearance, @"Flip transport controls", self, @selector(toggleTransportControls:)).state =
         self.transportControlsFlipped;
@@ -729,7 +729,7 @@ static constexpr NSTimeInterval coverTransition = 0.18;
             [self presentError:@"No visualizer installed"];
             return;
         }
-        NSString *saved = carbon::Preferences()[@"CarbonVisualizer"];
+        NSString *saved = appkit::Preferences()[@"Visualizer"];
         auto it =
             std::find_if(names.begin(), names.end(), [&](auto &name) { return [Text(name) isEqual:saved]; });
         result = api::ShowVisualizer(*core, it == names.end() ? 0 : it - names.begin());

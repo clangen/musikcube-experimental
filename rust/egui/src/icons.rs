@@ -1,6 +1,6 @@
 use eframe::egui::{self, Color32, Painter, Pos2, Rect, emath::GuiRounding, pos2, vec2};
 
-// Use the same multi-resolution Fluent artwork as WTL and Carbon. Embed it
+// Use the same multi-resolution Fluent artwork as WTL and AppKit. Embed it
 // so egui works without a theme directory on every supported platform.
 macro_rules! fluent {
     ($name:literal) => {

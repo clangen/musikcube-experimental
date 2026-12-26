@@ -4,7 +4,7 @@
 #include <map>
 #include <optional>
 
-namespace carbon {
+namespace appkit {
     constexpr double selectionDuration = 0.220;
     constexpr double hoverDuration = 0.110;
     constexpr double branchDuration = 0.135;

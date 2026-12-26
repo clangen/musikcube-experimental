@@ -1,4 +1,4 @@
-/* build Carbon or WTL against an installed musikcore SDK. */
+/* build AppKit or WTL against an installed musikcore SDK. */
 const { existsSync, copyFileSync, cpSync } = require('node:fs');
 const { join, resolve } = require('node:path');
 const { run, sdkFromArgs, stageRuntime } = require('../../script/build-common');
@@ -10,10 +10,10 @@ try {
     if (process.platform === 'darwin') {
         const root = resolve(workspace, '..');
         const sdk = sdkFromArgs(process.argv.slice(2), join(root, 'build/sdk'));
-        const source = join(workspace, 'carbon');
-        const build = join(root, 'build/carbon');
+        const source = join(workspace, 'appkit');
+        const build = join(root, 'build/appkit');
         const out = join(root, 'bin');
-        const name = 'musikcube-carbon';
+        const name = 'musikcube-appkit';
         const app = join(out, 'musikcube.app');
         const contents = join(app, 'Contents');
         const runtime = join(sdk, 'share/musikcube');

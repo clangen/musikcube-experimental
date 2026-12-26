@@ -2,10 +2,10 @@
 #include <numeric>
 
 namespace {
-using carbon::categoryPageSize;
+using appkit::categoryPageSize;
 } // namespace
 
-static NSPasteboardType const rowsType = @"io.musikcube.carbon.rows";
+static NSPasteboardType const rowsType = @"io.musikcube.appkit.rows";
 static void playlistCommand(NSMenu *menu, NSString *title, Browser *app, SEL action, uint64_t generation,
                             int64_t identity, BOOL nested = NO) {
     PlaylistMenuItem *entry = [[PlaylistMenuItem alloc] initWithTitle:title action:action keyEquivalent:@""];
@@ -124,7 +124,7 @@ static void menuEntry(NSMenu *m, NSString *title, Browser *app, SEL action, NSIn
             return;
         }
         if (item->kind == SourcePaneRow::Source ||
-            (item->kind == SourcePaneRow::Heading && item->index == carbon::playlistHeading))
+            (item->kind == SourcePaneRow::Heading && item->index == appkit::playlistHeading))
         {
             NSButton *add = item->kind == SourcePaneRow::Source
                 ? [sidebar addButtonForSource:item->id]
@@ -448,7 +448,7 @@ static void menuEntry(NSMenu *m, NSString *title, Browser *app, SEL action, NSIn
         return NSDragOperationNone;
     }
     self.queueDropTarget =
-        table == sidebar && row == carbon::queueRow && (draggedPlaylist || !showingQueue) && [self canQueue];
+        table == sidebar && row == appkit::queueRow && (draggedPlaylist || !showingQueue) && [self canQueue];
     if (self.queueDropTarget) {
         [table setDropRow:row dropOperation:NSTableViewDropOn];
         return NSDragOperationCopy;
@@ -539,7 +539,7 @@ static void menuEntry(NSMenu *m, NSString *title, Browser *app, SEL action, NSIn
             proposedDropOperation:operation] == NSDragOperationNone) {
         return NO;
     }
-    bool toQueue = table == sidebar && row == carbon::queueRow;
+    bool toQueue = table == sidebar && row == appkit::queueRow;
     if (draggedPlaylist) {
         return [self enqueuePlaylist:draggedPlaylist];
     }

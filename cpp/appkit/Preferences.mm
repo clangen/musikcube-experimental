@@ -2,10 +2,10 @@
 #include <unistd.h>
 
 namespace {
-NSString *const profilesKey = @"CarbonConnections";
+NSString *const profilesKey = @"Connections";
 NSString *const openKey = @"OpenConnectionIDs";
 NSString *const selectedKey = @"SelectedConnectionID";
-NSString *const orderKey = @"CarbonLibraryTabOrder";
+NSString *const orderKey = @"LibraryTabOrder";
 
 NSArray *streamingModes() { return @[ @"Original", @"Unrecognized", @"Always" ]; }
 NSArray *encoders() { return @[ @"Mp3", @"Opus", @"Vorbis", @"Flac", @"Aac" ]; }
@@ -29,7 +29,19 @@ NSString *settingsPath(NSString *name) {
         [[configRoot() stringByAppendingPathComponent:@"musikcube/apps"] stringByAppendingPathComponent:name];
 }
 
-/* the old app and command had separate defaults domains. import only Carbon's keys, once,
+/* the JSON file and earlier defaults domains used the same prefixed keys. */
+void importCarbonKeys(NSDictionary *source, NSMutableDictionary *result) {
+    for (NSString *key in @[ @"Appearance", @"ZoomStep", @"Tint", @"LiquidGlass", @"Visualizer",
+                             @"DockLayout", profilesKey, orderKey ]) {
+        NSString *oldKey = [@"Carbon" stringByAppendingString:key];
+        if (source[oldKey]) {
+            result[key] = source[oldKey];
+            [result removeObjectForKey:oldKey];
+        }
+    }
+}
+
+/* the old app and command had separate defaults domains. import only AppKit's keys, once,
 and never seed an isolated profile from the user's normal login. */
 NSDictionary *legacyPreferences() {
     NSDictionary *env = NSProcessInfo.processInfo.environment;
@@ -38,26 +50,19 @@ NSDictionary *legacyPreferences() {
     }
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSDictionary *command = [defaults persistentDomainForName:@"musikcube-carbon"];
-    NSDictionary *source = command[profilesKey] || command[@"CarbonAppearance"] || command[@"ServerHost"]
+    NSDictionary *source = command[@"CarbonConnections"] || command[@"CarbonAppearance"] || command[@"ServerHost"]
                                ? command
                                : [defaults persistentDomainForName:@"io.musikcube.carbon"];
     NSMutableDictionary *result = [NSMutableDictionary dictionary];
+    importCarbonKeys(source, result);
     for (NSString *key in @[
-             @"CarbonAppearance",
-             @"CarbonZoomStep",
-             @"CarbonTint",
-             @"CarbonLiquidGlass",
-             @"CarbonVisualizer",
-             @"CarbonDockLayout",
              @"TabsAtBottom",
              @"PlaybackAtTop",
              @"HideGenres",
              @"SourcesPosition",
              @"CategoryOrder",
-             profilesKey,
              openKey,
              selectedKey,
-             orderKey,
              @"ServerHost",
              @"ServerPassword",
              @"ServerTLS",
@@ -138,25 +143,25 @@ NSDictionary *readFile(NSString *path, bool &failed) {
 }
 
 bool validUI(NSDictionary *ui) {
-    for (NSString *key in @[ @"CarbonAppearance", @"CarbonDockLayout", @"CarbonVisualizer", @"WindowFrame" ]) {
+    for (NSString *key in @[ @"Appearance", @"DockLayout", @"Visualizer", @"WindowFrame" ]) {
         if (ui[key] && ![ui[key] isKindOfClass:NSString.class]) {
             return false;
         }
     }
     for (NSString *key in @[
-             @"CarbonZoomStep", @"CarbonLiquidGlass", @"FlipTransportControls", @"HideGenres", @"TabsAtBottom",
+             @"ZoomStep", @"LiquidGlass", @"FlipTransportControls", @"HideGenres", @"TabsAtBottom",
              @"PlaybackAtTop", @"SourcesPosition"
          ]) {
         if (ui[key] && ![ui[key] isKindOfClass:NSNumber.class]) {
             return false;
         }
     }
-    for (NSString *key in @[ @"TrackColumns", @"CategoryOrder", @"CarbonTint" ]) {
+    for (NSString *key in @[ @"TrackColumns", @"CategoryOrder", @"Tint" ]) {
         if (ui[key] && ![ui[key] isKindOfClass:NSArray.class]) {
             return false;
         }
     }
-    for (id value in ui[@"CarbonTint"]) {
+    for (id value in ui[@"Tint"]) {
         if (![value isKindOfClass:NSNumber.class]) {
             return false;
         }
@@ -306,7 +311,7 @@ NSDictionary *encodeConnections(NSDictionary *previous) {
     }
     for (NSDictionary *profile in values[profilesKey]) {
         NSString *key = profile[@"id"];
-        /* convert the original Carbon UUIDs once during import. */
+        /* convert the original AppKit UUIDs once during import. */
         ids[key] = previous ? @(key.longLongValue) : @(servers.count + 1);
         NSUInteger mode = [profile[@"transcode"] unsignedIntegerValue];
         NSUInteger encoder = [profile[@"format"] unsignedIntegerValue];
@@ -343,7 +348,7 @@ NSDictionary *encodeConnections(NSDictionary *previous) {
         }
     }
     NSNumber *selected = ids[values[selectedKey] ?: @"local"];
-    /* keep egui-only daemon tabs open when editing another connection in Carbon. */
+    /* keep egui-only daemon tabs open when editing another connection in AppKit. */
     for (NSDictionary *server in previous[@"servers"]) {
         NSNumber *key = server[@"id"];
         NSUInteger index = [previous[@"tabs"] indexOfObject:key];
@@ -358,10 +363,10 @@ NSDictionary *encodeConnections(NSDictionary *previous) {
     };
 }
 
-/* on first launch keep Carbon's selection and add other saved connections as closed tabs. */
-NSDictionary *mergeProfiles(NSDictionary *carbon, NSDictionary *other) {
-    NSMutableDictionary *result = [carbon mutableCopy];
-    NSMutableArray *servers = [carbon[@"servers"] mutableCopy];
+/* on first launch keep AppKit's selection and add other saved connections as closed tabs. */
+NSDictionary *mergeProfiles(NSDictionary *appkit, NSDictionary *other) {
+    NSMutableDictionary *result = [appkit mutableCopy];
+    NSMutableArray *servers = [appkit[@"servers"] mutableCopy];
     for (NSDictionary *server in other[@"servers"]) {
         BOOL duplicate = NO;
         for (NSDictionary *existing in servers) {
@@ -381,14 +386,25 @@ NSDictionary *mergeProfiles(NSDictionary *carbon, NSDictionary *other) {
 }
 
 void loadPreferences() {
-    NSDictionary *ui = readFile(settingsPath(@"carbon.json"), uiFailed);
+    NSString *path = settingsPath(@"appkit.json");
+    NSDictionary *ui = readFile(path, uiFailed);
+    bool importing = !ui && !uiFailed;
+    if (importing) {
+        path = settingsPath(@"carbon.json");
+        NSDictionary *previous = readFile(path, uiFailed);
+        if (previous) {
+            NSMutableDictionary *converted = [previous mutableCopy];
+            importCarbonKeys(previous, converted);
+            ui = converted;
+        }
+    }
     if (ui && !validUI(ui)) {
-        NSLog(@"Invalid Carbon settings. Leaving carbon.json untouched.");
+        NSLog(@"Invalid AppKit settings. Leaving %@ untouched.", path);
         uiFailed = true;
         ui = nil;
     }
     values = [(ui ?: (uiFailed ? @{} : legacyPreferences())) mutableCopy];
-    uiDirty = !ui && values.count;
+    uiDirty = importing && !uiFailed && (ui || values.count);
     lastConnections = readFile(settingsPath(@"connections.json"), connectionsFailed);
     NSDictionary *source = lastConnections;
     if (!source && !connectionsFailed &&
@@ -406,7 +422,7 @@ void loadPreferences() {
         if (validConnections(imported)) {
             source = mergeProfiles(imported, source);
         } else {
-            NSLog(@"Cannot import the saved Carbon connections. Leaving the original preferences untouched.");
+            NSLog(@"Cannot import the saved AppKit connections. Leaving the original preferences untouched.");
         }
     }
     if (source) {
@@ -417,12 +433,12 @@ void loadPreferences() {
         }
     }
     if (uiDirty || connectionsDirty) {
-        carbon::SavePreferences();
+        appkit::SavePreferences();
     }
 }
 } // namespace
 
-namespace carbon {
+namespace appkit {
 NSString *NewConnectionID() {
     Preferences();
     static unsigned long long next = 1;
@@ -478,8 +494,8 @@ void SavePreferences() {
             @"ServerHost", @"ServerPassword", @"ServerTLS", @"RemotePlayback", @"RemoteLibrarySelected",
             @"WebSocketPort", @"AudioPort"
         ]];
-        writeFile(settingsPath(@"carbon.json"), ui);
+        writeFile(settingsPath(@"appkit.json"), ui);
     }
     uiDirty = connectionsDirty = false;
 }
-} // namespace carbon
+} // namespace appkit

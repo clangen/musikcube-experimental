@@ -2,21 +2,21 @@
 #import "SidebarMotion.h"
 #import <QuartzCore/QuartzCore.h>
 
-#ifdef CARBON_TEST
+#ifdef APPKIT_TEST
 extern std::optional<double> sidebarTestTime;
 #endif
 
 namespace {
 using Row = SourcePaneRow;
 using Key = decltype(Row{}.Key());
-using carbon::SidebarGlyph;
+using appkit::SidebarGlyph;
 constexpr CGFloat selectionBandPixels = 12, iconGap = 4;
 constexpr CGFloat actionInset = 2;
 constexpr NSInteger globalPlaylistTag = -1;
 
 NSRect actionRect(NSRect row, bool beforeChevron) {
-    CGFloat width = carbon::sidebarButtonWidth;
-    CGFloat right = NSMaxX(row) - actionInset - carbon::ControlStyle::current().sidebarInset;
+    CGFloat width = appkit::sidebarButtonWidth;
+    CGFloat right = NSMaxX(row) - actionInset - appkit::ControlStyle::current().sidebarInset;
     return NSMakeRect(right - (beforeChevron ? 2 : 1) * width, NSMinY(row), width, NSHeight(row));
 }
 } // namespace
@@ -31,7 +31,7 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
     return YES;
 }
 - (void)drawRect:(NSRect)dirty {
-    carbon::ControlStyle::current().drawSidebarButton(self.bounds, self.glyph, self.hover, self.highlighted);
+    appkit::ControlStyle::current().drawSidebarButton(self.bounds, self.glyph, self.hover, self.highlighted);
 }
 @end
 
@@ -39,9 +39,9 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
     NSTrackingArea *hoverArea;
     NSTimer *timer;
     double frameTime;
-    carbon::Crossfade<Key> selection, hover;
-    carbon::Crossfade<std::pair<Key, bool>> hotButton;
-    std::map<int32_t, carbon::Transition> branches;
+    appkit::Crossfade<Key> selection, hover;
+    appkit::Crossfade<std::pair<Key, bool>> hotButton;
+    std::map<int32_t, appkit::Transition> branches;
     NSMutableDictionary<NSNumber *, SidebarButton *> *adds, *chevrons;
     NSPoint pointer;
     BOOL inside;
@@ -64,10 +64,10 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
             /* AppKit requires positive delegate heights, even for fully clipped rows.
             keep the sum of their heights below a point for the entire branch. */
             return std::max(0.01 / entry->childCount,
-                            round(carbon::sidebarRowHeight * std::clamp(visible, 0., 1.)));
+                            round(appkit::sidebarRowHeight * std::clamp(visible, 0., 1.)));
         }
     }
-    return carbon::sidebarRowHeight;
+    return appkit::sidebarRowHeight;
 }
 - (BOOL)tableView:(NSTableView *)table shouldSelectRow:(NSInteger)row {
     return [self.browser tableView:table shouldSelectRow:row];
@@ -131,7 +131,7 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
     inside = NO;
 }
 - (double)motionTime {
-#ifdef CARBON_TEST
+#ifdef APPKIT_TEST
     if (sidebarTestTime) {
         return *sidebarTestTime;
     }
@@ -177,7 +177,7 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
                 if (item && item->kind == Row::Source && branches.count(item->id)) {
                     [moving addIndexesInRange:NSMakeRange(i + 1, item->childCount)];
                 }
-                if (item && item->kind == Row::Heading && item->index == carbon::playlistHeading) {
+                if (item && item->kind == Row::Heading && item->index == appkit::playlistHeading) {
                     break;
                 }
             }
@@ -210,7 +210,7 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
     }
     auto it = branches.find(identity);
     double from = it == branches.end() ? !expanded : it->second.Value(frameTime);
-    branches.insert_or_assign(identity, carbon::Transition(from, expanded, frameTime, carbon::branchDuration));
+    branches.insert_or_assign(identity, appkit::Transition(from, expanded, frameTime, appkit::branchDuration));
     [self startFrames];
 }
 - (BOOL)animatingBranch:(int32_t)identity {
@@ -219,7 +219,7 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
 - (void)syncSelection {
     const auto *item = [self.browser sidebarEntryAtRow:self.selectedRow];
     frameTime = [self motionTime];
-    double duration = frameTime ? carbon::ControlStyle::current().selectionFade : 0;
+    double duration = frameTime ? appkit::ControlStyle::current().selectionFade : 0;
     selection.Select(item ? std::optional(item->Key()) : std::nullopt, frameTime, duration);
     if (selection.Advance(frameTime)) {
         [self startFrames];
@@ -267,7 +267,7 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
             next = item->Key();
         }
         if (item->kind == Row::Source ||
-            (item->kind == Row::Heading && item->index == carbon::playlistHeading)) {
+            (item->kind == Row::Heading && item->index == appkit::playlistHeading)) {
             bool chevron = item->kind == Row::Source && item->childCount;
             NSRect rect = [self rectOfRow:row];
             if (chevron && NSPointInRect(point, actionRect(rect, false))) {
@@ -278,7 +278,7 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
         }
     }
     double now = [self motionTime];
-    double duration = now ? carbon::hoverDuration : 0;
+    double duration = now ? appkit::hoverDuration : 0;
     hover.Select(next, now, duration);
     hotButton.Select(button, now, duration);
     [self updateButtons];
@@ -340,7 +340,7 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
         if (!item) {
             continue;
         }
-        if (item->kind == Row::Heading && item->index == carbon::playlistHeading) {
+        if (item->kind == Row::Heading && item->index == appkit::playlistHeading) {
             _globalPlaylistAdd.frame = actionRect([self rectOfRow:i], false);
             _globalPlaylistAdd.hidden = !writable;
             break;
@@ -391,17 +391,17 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
     [NSGraphicsContext saveGraphicsState];
     NSRectClip(rect);
     if (item->indented) {
-        rect.size.height = carbon::sidebarRowHeight;
+        rect.size.height = appkit::sidebarRowHeight;
     }
     [self drawEntry:*item inRect:rect selected:[self isRowSelected:row]];
     [NSGraphicsContext restoreGraphicsState];
 }
 - (void)drawEntry:(const Row &)entry inRect:(NSRect)rect selected:(BOOL)selected {
-    const auto &style = carbon::ControlStyle::current();
+    const auto &style = appkit::ControlStyle::current();
     BOOL heading = entry.kind == Row::Heading;
     CGFloat bandWidth = [self convertSizeFromBacking:NSMakeSize(selectionBandPixels, 0)].width;
     BOOL dropTarget = entry.kind == Row::Queue && self.browser.queueDropTarget;
-    CGFloat indent = entry.indented ? carbon::playlistIndent : 0;
+    CGFloat indent = entry.indented ? appkit::playlistIndent : 0;
     CGFloat over = hover.Value(entry.Key(), frameTime);
     CGFloat opacity = selection.Value(entry.Key(), frameTime);
     CGFloat left = indent + style.drawRow(rect, {heading, selected, dropTarget, opacity, over, indent,
@@ -417,20 +417,20 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
         return;
     }
     if (entry.icon) {
-        [ThemeIcon(entry.icon) drawInRect:NSMakeRect(left, floor(NSMidY(rect)) - carbon::iconSize / 2,
-                                                     carbon::iconSize, carbon::iconSize)
+        [ThemeIcon(entry.icon) drawInRect:NSMakeRect(left, floor(NSMidY(rect)) - appkit::iconSize / 2,
+                                                     appkit::iconSize, appkit::iconSize)
                                  fromRect:NSZeroRect
                                 operation:NSCompositingOperationSourceOver
                                  fraction:1
                            respectFlipped:YES
                                     hints:nil];
-        left += carbon::iconSize + iconGap;
+        left += appkit::iconSize + iconGap;
     }
     NSMutableParagraphStyle *paragraph = [NSMutableParagraphStyle new];
     paragraph.lineBreakMode = NSLineBreakByTruncatingTail;
     NSDictionary *attrs = @{
-        NSFontAttributeName : heading || selected ? [NSFont boldSystemFontOfSize:carbon::bodyFontSize]
-                                                  : [NSFont systemFontOfSize:carbon::bodyFontSize],
+        NSFontAttributeName : heading || selected ? [NSFont boldSystemFontOfSize:appkit::bodyFontSize]
+                                                  : [NSFont systemFontOfSize:appkit::bodyFontSize],
         NSForegroundColorAttributeName : style.sidebarText(selected),
         NSParagraphStyleAttributeName : paragraph
     };
@@ -441,7 +441,7 @@ NSRect actionRect(NSRect row, bool beforeChevron) {
         if (entry.childCount || add) {
             right = NSMinX(actionRect(rect, entry.childCount && add));
         }
-    } else if (heading && entry.index == carbon::playlistHeading && !_globalPlaylistAdd.hidden) {
+    } else if (heading && entry.index == appkit::playlistHeading && !_globalPlaylistAdd.hidden) {
         right = NSMinX(_globalPlaylistAdd.frame);
     }
     [entry.title

@@ -401,7 +401,7 @@ namespace {
         Check(!draft.Build(schema, saved, invalid) && saved.order == MC_TRACK_SEARCH_TITLE && saved.maxTracks == 5 &&
                 saved.predicate.children.front().children.front().field == "tag:MissingKey" &&
                 saved.predicate.children[1].op == MC_PRED_ANY && saved.predicate.children.back().number == 2000000001,
-            "Carbon and WTL display the same playlist without losing nested rules");
+            "AppKit and WTL display the same playlist without losing nested rules");
         DestroyWindow(dialog);
     }
 }

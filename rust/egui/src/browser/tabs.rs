@@ -35,7 +35,7 @@ pub(super) struct TabStrip {
     drag: Option<(usize, f64)>,
 }
 
-/* trace Carbon's open outline from the left foot to the right foot.
+/* trace AppKit's open outline from the left foot to the right foot.
 the base midpoint can see both concave flares, so fill from there. */
 fn surface(p: &Painter, rect: Rect, selected: bool, hot: bool) {
     let colors = palette(p.ctx());

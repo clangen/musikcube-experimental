@@ -43,13 +43,13 @@ def server(executable, plugins, directory, music=None, endpoint=None):
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     try:
         if child.stdout.readline() != b'ready\n':
-            raise RuntimeError('Carbon test server failed to start')
+            raise RuntimeError('AppKit test server failed to start')
         yield port, password, audio_port
     finally:
         child.stdin.close()
         try:
             if child.wait(timeout=5):
-                raise RuntimeError('Carbon test server failed')
+                raise RuntimeError('AppKit test server failed')
         except subprocess.TimeoutExpired:
             child.kill()
             child.wait()
@@ -57,12 +57,12 @@ def server(executable, plugins, directory, music=None, endpoint=None):
 
 def expect(client, marker):
     if not select.select([client.stdout], [], [], 15)[0] or client.stdout.readline() != marker:
-        raise RuntimeError(f'Carbon did not report {marker!r}')
+        raise RuntimeError(f'AppKit did not report {marker!r}')
 
 def chunk(tag, data):
     return tag + struct.pack('<I', len(data)) + data + bytes(len(data) % 2)
 
-with tempfile.TemporaryDirectory(prefix='musikcube-carbon-') as root:
+with tempfile.TemporaryDirectory(prefix='musikcube-appkit-') as root:
     music = Path(root) / 'Music'
     music.mkdir()
     tone = b''.join(struct.pack('<h', int(24000 * math.sin(2 * math.pi * 440 * n / 8000))) for n in range(8 * 8000))
@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory(prefix='musikcube-carbon-') as root:
     # the server settings test briefly enables both local listeners.
     settings = Path(root) / 'musikcube'
     settings.mkdir()
-    # enable queue restoration from Carbon before the two relaunch checks.
+    # enable queue restoration from AppKit before the two relaunch checks.
     preferences = settings / 'settings.json'
     preferences.write_text(json.dumps({'SaveSessionOnExit': False, 'ResumePlaybackOnStartup': False}))
     port, audio_port = server_ports()
@@ -106,22 +106,22 @@ with tempfile.TemporaryDirectory(prefix='musikcube-carbon-') as root:
         with server(executable, plugins, studio_dir) as studio:
             env = {
                 **os.environ, 'XDG_CONFIG_HOME': root,
-                'CARBON_TEST_STUDIO_PORT': str(studio[0]), 'CARBON_TEST_STUDIO_PASSWORD': studio[1],
-                'CARBON_TEST_HOME_PORT': str(home[0]), 'CARBON_TEST_HOME_PASSWORD': home[1],
-                'CARBON_TEST_HOME_AUDIO_PORT': str(home[2]),
+                'APPKIT_TEST_STUDIO_PORT': str(studio[0]), 'APPKIT_TEST_STUDIO_PASSWORD': studio[1],
+                'APPKIT_TEST_HOME_PORT': str(home[0]), 'APPKIT_TEST_HOME_PASSWORD': home[1],
+                'APPKIT_TEST_HOME_AUDIO_PORT': str(home[2]),
             }
             env.pop('MUSIKCUBE_GUI_CONFIG', None)
             subprocess.run([str(executable), str(music)], env=env, check=True, timeout=50)
-        ui = json.loads((settings / 'apps/carbon.json').read_text())
+        ui = json.loads((settings / 'apps/appkit.json').read_text())
         shared = settings / 'apps/connections.json'
         profiles = json.loads(shared.read_text())
         if not ui.get('TabsAtBottom') or not ui.get('WindowFrame') or not ui.get('TrackColumns'):
-            raise RuntimeError('Carbon did not save its layout in the active profile')
-        if 'CarbonConnections' in ui or shared.stat().st_mode & 0o077:
+            raise RuntimeError('AppKit did not save its layout in the active profile')
+        if 'Connections' in ui or shared.stat().st_mode & 0o077:
             raise RuntimeError('Connection settings must stay in the private profile file')
         if not any(s['id'] == profiles['selected'] and s['name'] == 'Office' for s in profiles['servers']):
             raise RuntimeError('The shared profile lost the selected remote tab')
-        # egui can resolve a daemon from its plugin settings. Carbon should leave that tab alone.
+        # egui can resolve a daemon from its plugin settings. AppKit should leave that tab alone.
         daemon = dict(id=77, name='Daemon', host='', password='', tls=False, allow_untrusted=False,
                       connect_local=True, control_playback_on_server=True, metadata_port=7905,
                       audio_port=7906, streaming='Original', encoder='Mp3', bitrate=128)
@@ -130,8 +130,15 @@ with tempfile.TemporaryDirectory(prefix='musikcube-carbon-') as root:
         shared.write_text(json.dumps(profiles))
         saved = json.loads(preferences.read_text())
         if saved.get('SaveSessionOnExit') is not True or saved.get('ResumePlaybackOnStartup') is not False:
-            raise RuntimeError('Carbon did not persist the selected queue settings')
+            raise RuntimeError('AppKit did not persist the selected queue settings')
         cache = Path(root) / 'home' / 'musikcube' / 'cache' / 'transcoder'
+        # simulate an upgrade, then ensure the next launch prefers the new profile.
+        current = settings / 'apps/appkit.json'
+        previous = settings / 'apps/carbon.json'
+        ui['CarbonZoomStep'] = ui.pop('ZoomStep')
+        previous.write_text(json.dumps(ui))
+        current.unlink()
+
         # Start with Office unavailable. Bring it back only after the client
         # has drawn the offline tab, both selected and in the background.
         for mode in ('--restore-remote', '--restore-local'):
@@ -148,10 +155,17 @@ with tempfile.TemporaryDirectory(prefix='musikcube-carbon-') as root:
                             expect(client, b'disconnected\n')
                             servers.enter_context(server(executable, plugins, home_dir, music, home))
                         if client.wait(timeout=15):
-                            raise RuntimeError(f'Carbon {mode} failed')
+                            raise RuntimeError(f'AppKit {mode} failed')
                 finally:
                     if client.poll() is None:
                         client.kill()
+            migrated = json.loads(current.read_text())
+            if 'CarbonZoomStep' in migrated or migrated.get('ZoomStep') != ui['CarbonZoomStep']:
+                raise RuntimeError('AppKit lost the saved zoom level during migration')
+            if mode == '--restore-remote':
+                if json.loads(previous.read_text()) != ui:
+                    raise RuntimeError('Migration modified the old profile')
+                previous.write_text(json.dumps({'CarbonZoomStep': 2}))
             if mode == '--restore-remote' and any(cache.glob('*')):
                 raise RuntimeError('Automatic mode should stream recognized WAV files directly')
         if not any(path.stat().st_size for path in cache.glob('*-128.flac')):
