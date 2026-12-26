@@ -1,5 +1,4 @@
-/* stage the AppKit example with the SDK, and the chooser when a complete
-standalone distribution is available. both bundles run independently of bin/. */
+/* include the launcher and terminal player when the full distribution is available. */
 const { accessSync, constants, copyFileSync, cpSync, mkdirSync, rmSync, statSync } = require('node:fs');
 const { join, resolve } = require('node:path');
 const { parseArgs } = require('node:util');
@@ -17,7 +16,8 @@ function sign(file) {
     run('codesign', ['--force', '--sign', '-', file], root);
 }
 
-function stageBundle(app, runtime, launcher) {
+function stageBundle(runtime, launcher) {
+    const app = join(out, 'musikcube.app');
     const contents = join(app, 'Contents');
     const binaries = join(contents, 'MacOS');
     const resources = join(contents, 'Resources');
@@ -73,8 +73,5 @@ module.exports = function buildAppKit(args) {
     copyFileSync(icon, join(out, 'resources/musikcube.icns'));
     console.log('Staged ' + executable);
 
-    stageBundle(join(out, 'musikcube.app'), runtime, false);
-    if (standalone) {
-        stageBundle(join(out, 'launcher/musikcube.app'), standalone, true);
-    }
+    stageBundle(standalone || runtime, Boolean(standalone));
 };

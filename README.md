@@ -257,12 +257,12 @@ sibling checkouts and the default SDK on Apple Silicon, run
 
 ```sh
 node cpp/script/build.js --standalone ../musikcube/dist/4.0.0/musikcube_4.0.0_macos_arm64
-open bin/launcher/musikcube.app
+open bin/musikcube.app
 ```
 
-The launcher and both players share one bundled runtime. The SDK alone
-still builds the graphical app at `bin/musikcube.app`. The main musikcube
-release script builds both bundles automatically.
+The launcher and both players share one bundled runtime. The musikcube
+release script builds this combined app automatically. With the SDK alone,
+the example builds just the graphical player at the same path.
 
 Choose **Open in Terminal** or **Open desktop player**. The arrow beside
 the terminal opens a menu of installed terminals, including Terminal.app,
